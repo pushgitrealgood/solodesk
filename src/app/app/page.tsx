@@ -2,6 +2,7 @@ import Link from "next/link";
 import { InvoiceBadge } from "@/components/badges";
 import { AddTransaction, ImportCsv } from "@/components/MoneyForms";
 import { MonthBars } from "@/components/MonthBars";
+import { Section } from "@/components/Section";
 import { ActionButton, AutoSelect, Submit } from "@/components/ui";
 import { date, money, money0, pct, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
@@ -77,9 +78,14 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
     },
   ];
   const nextDeadline = deadlines.find((d) => d.date >= today);
+  const comingUp = overdue.length + (tasks?.length ?? 0);
+  const comingUpMeta = comingUp ? `${comingUp} coming up this week` : "Nothing due this week";
+  const invoiceMeta = [owed ? `${money0(owed)} unpaid` : "All paid", overdue.length ? `${overdue.length} overdue` : "", `${(invoices ?? []).filter((i) => i.status === "draft").length || "no"} drafts`]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       {!business?.name && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand/30 bg-brand-soft px-4 py-3">
           <p>
@@ -117,7 +123,9 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
           <Stat label="Put aside for tax" value={money0(est.total)} note={f.bestProfit > 0 ? `${pct(est.effectiveRate)} of profit` : undefined} accent />
           <Stat label="Unpaid invoices" value={money0(owed)} note={overdue.length ? `${overdue.length} overdue` : undefined} bad={overdue.length > 0} />
         </div>
+      </section>
 
+      <Section id="year" title="Month by month" meta={comingUpMeta}>
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <MonthBars months={f.byMonth} />
@@ -129,7 +137,7 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
             )}
           </div>
           <div>
-            <h2 className="h2 mb-2">Coming up</h2>
+            <h3 className="mb-2 text-xs font-semibold text-muted">Coming up</h3>
             <ul className="divide-y divide-line border-y border-line text-sm">
               {overdue.map((i) => (
                 <li key={i.id}>
@@ -170,12 +178,14 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
             </ul>
           </div>
         </div>
-      </section>
+      </Section>
 
       {/* ───── invoices ───── */}
-      <section id="invoices" className="scroll-mt-6 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-base font-semibold">Invoices</h2>
+      <Section
+        id="invoices"
+        title="Invoices"
+        meta={invoiceMeta}
+        actions={
           <form action={createInvoice} className="flex gap-2">
             <select name="client_id" className="input w-48" aria-label="Client" required>
               <option value="">Choose a client…</option>
@@ -191,7 +201,8 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
               + New invoice
             </Submit>
           </form>
-        </div>
+        }
+      >
         {invoices?.length ? (
           <div className="overflow-x-auto">
             <table className="tbl">
@@ -236,12 +247,14 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
         ) : (
           <p className="text-sm text-muted">No invoices yet. Make one here or from a client.</p>
         )}
-      </section>
+      </Section>
 
       {/* ───── money in and out ───── */}
-      <section id="money" className="scroll-mt-6 space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="mr-auto text-base font-semibold">Money in &amp; out</h2>
+      <Section
+        id="money"
+        title="Money in & out"
+        meta={`${(txns ?? []).length} lines in ${year.label}`}
+        actions={
           <nav className="seg" aria-label="Show">
             {(["all", "income", "expense"] as const).map((s) => (
               <Link key={s} href={`${href(startYear, s)}#money`} aria-current={view === s ? "page" : undefined}>
@@ -249,7 +262,8 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
               </Link>
             ))}
           </nav>
-        </div>
+        }
+      >
         <AddTransaction options={forOpts} />
         {shown.length ? (
           <div className="overflow-x-auto">
@@ -324,12 +338,11 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
             <ImportCsv />
           </div>
         </details>
-      </section>
+      </Section>
 
       {/* ───── tax ───── */}
-      <section id="tax" className="scroll-mt-6 space-y-3">
+      <Section id="tax" title={`Tax · Self Assessment ${year.label}`} meta={`${money0(est.total)} tax and NI${running ? " so far" : ""}${nextDeadline ? ` · next: ${date(nextDeadline.date)}` : ""}`}>
         <div>
-          <h2 className="text-base font-semibold">Tax · Self Assessment {year.label}</h2>
           <p className="text-sm text-muted">
             {running ? `So far, ${pct(progress)} through the year.` : "The whole year."} Figures for the self-employment (short) pages, SA103S. A guide to plan
             with, not tax advice.
@@ -421,7 +434,7 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
           </div>
         </div>
         <p className="text-xs text-muted">Rates: {RATES.label}, England, Wales and NI. Cash basis: income counts when paid to you, expenses when you pay.</p>
-      </section>
+      </Section>
     </div>
   );
 }

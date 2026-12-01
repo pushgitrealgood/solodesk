@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClientBadge, InvoiceBadge, ProjectBadge } from "@/components/badges";
 import { ClientFields } from "@/components/ClientFields";
+import { Section } from "@/components/Section";
 import { ActionButton, AutoCheck, AutoSelect, ConfirmSubmit, CopyButton, Submit } from "@/components/ui";
 import { date, money, money0, relDays } from "@/lib/format";
 import { isLocked } from "@/lib/portal";
@@ -55,7 +56,7 @@ export default async function ClientPage({ params }: PageProps<"/app/clients/[id
   const portalUrl = `${await siteUrl()}/p/${client.portal_key}`;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <header className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="h1">{client.name}</h1>
@@ -73,12 +74,6 @@ export default async function ClientPage({ params }: PageProps<"/app/clients/[id
               </a>
             )}
           </p>
-          <form action={createInvoice} className="ml-auto">
-            <input type="hidden" name="client_id" value={client.id} />
-            <Submit className="btn-quiet" pendingText="Creating…">
-              + Invoice
-            </Submit>
-          </form>
         </div>
         <div className="stats">
           <Stat label="Paid you" value={money0(lifetime)} />
@@ -89,135 +84,136 @@ export default async function ClientPage({ params }: PageProps<"/app/clients/[id
         </div>
       </header>
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0 space-y-10">
-          {/* ───── projects ───── */}
-          <section className="space-y-3">
-            <h2 className="text-base font-semibold">Projects</h2>
-            <form action={createProject} className="flex flex-wrap gap-2 rounded-md border border-line bg-paper p-3">
-              <input type="hidden" name="client_id" value={client.id} />
-              <input name="name" required className="input min-w-48 flex-1" placeholder="New project, e.g. Logo and brand pack" aria-label="Project name" />
-              <input name="quote" inputMode="decimal" className="input w-24 text-right" placeholder="£ price" aria-label="Price (£)" />
-              <input name="due" type="date" className="input w-36" aria-label="Due" />
-              <select name="status" defaultValue="active" className="input w-32" aria-label="Stage">
-                {stageOptions.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
+      <Section id="c-projects" title="Projects" meta={`${openCount} open · ${sorted.length - openCount} other`}>
+          {sorted.length ? (
+            <div className="divide-y divide-line border-y border-line">
+              {sorted.map((p) => (
+                <ProjectBlock
+                  key={p.id}
+                  project={p}
+                  client={client}
+                  tasks={(tasks ?? []).filter((t) => t.project_id === p.id)}
+                  messages={(messages ?? []).filter((m) => m.project_id === p.id)}
+                  costs={sum("expense", p.id)}
+                  today={today}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted">No projects yet.</p>
+          )}
+          <form action={createProject} className="flex flex-wrap gap-2 rounded-md border border-dashed border-edge bg-paper p-3">
+            <input type="hidden" name="client_id" value={client.id} />
+            <input name="name" required className="input min-w-48 flex-1" placeholder="New project, e.g. Logo and brand pack" aria-label="Project name" />
+            <input name="quote" inputMode="decimal" className="input w-24 text-right" placeholder="£ price" aria-label="Price (£)" />
+            <input name="due" type="date" className="input w-36" aria-label="Due" />
+            <select name="status" defaultValue="active" className="input w-32" aria-label="Stage">
+              {stageOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <Submit pendingText="Adding…">Add</Submit>
+          </form>
+      </Section>
+
+      <Section
+        id="c-invoices"
+        title="Invoices"
+        meta={owed ? `${money0(owed)} unpaid` : invoices?.length ? "All paid" : "None yet"}
+        actions={
+          <form action={createInvoice}>
+            <input type="hidden" name="client_id" value={client.id} />
+            <Submit className="btn-quiet py-1" pendingText="Creating…">
+              + Invoice
+            </Submit>
+          </form>
+        }
+      >
+          {invoices?.length ? (
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Number</th>
+                  <th>Issued</th>
+                  <th>Due / paid</th>
+                  <th className="text-right">Amount</th>
+                  <th className="text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoices.map((i) => (
+                  <tr key={i.id}>
+                    <td className="font-medium">
+                      <Link href={`/app/invoices/${i.id}`} className="hover:text-brand">
+                        {i.number}
+                      </Link>
+                    </td>
+                    <td className="text-muted">{date(i.issue_date)}</td>
+                    <td className="text-muted">{i.status === "paid" ? date(i.paid_date) : date(i.due_date)}</td>
+                    <td className="text-right">{money(i.total)}</td>
+                    <td className="text-right">
+                      <InvoiceBadge status={i.status} dueDate={i.due_date} />
+                    </td>
+                  </tr>
                 ))}
-              </select>
-              <Submit pendingText="Adding…">Add</Submit>
-            </form>
-            {sorted.length ? (
-              <div className="divide-y divide-line border-y border-line">
-                {sorted.map((p) => (
-                  <ProjectBlock
-                    key={p.id}
-                    project={p}
-                    client={client}
-                    tasks={(tasks ?? []).filter((t) => t.project_id === p.id)}
-                    messages={(messages ?? []).filter((m) => m.project_id === p.id)}
-                    costs={sum("expense", p.id)}
-                    today={today}
-                  />
+              </tbody>
+            </table>
+          ) : (
+            <p className="text-sm text-muted">No invoices yet.</p>
+          )}
+      </Section>
+
+      <Section id="c-money" title="Money in & out" meta={`${money0(lifetime - costs)} profit from ${client.name}`}>
+          <AddTransaction options={forOpts.filter((o) => o.value)} defaultFor={`c:${client.id}`} />
+          {txns?.length ? (
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>What for</th>
+                  <th className="hidden sm:table-cell">Project</th>
+                  <th className="text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {txns.map((t) => (
+                  <tr key={t.id}>
+                    <td className="whitespace-nowrap text-muted">{date(t.date)}</td>
+                    <td>
+                      {t.description || t.category}
+                      <span className="text-muted"> · {t.category}</span>
+                    </td>
+                    <td className="hidden py-1.5 sm:table-cell">
+                      {t.invoice_id ? (
+                        <span className="text-muted">{sorted.find((p) => p.id === t.project_id)?.name ?? "—"}</span>
+                      ) : (
+                        <AutoSelect label="Project" value={forValue(t)} options={forOpts} onSave={setTransactionFor.bind(null, t.id)} className="input w-44 py-1 text-xs" />
+                      )}
+                    </td>
+                    <td className={`text-right font-medium whitespace-nowrap ${t.kind === "income" ? "text-good" : ""}`}>
+                      {t.kind === "income" ? "+" : "−"}
+                      {money(t.amount)}
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted">No projects yet.</p>
-            )}
-          </section>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={2}>Profit from {client.name}</td>
+                  <td className="hidden sm:table-cell" />
+                  <td className="text-right whitespace-nowrap">{money(lifetime - costs)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          ) : (
+            <p className="text-sm text-muted">Nothing yet. Paid invoices land here, and you can log costs for this client or one of their projects.</p>
+          )}
+      </Section>
 
-          {/* ───── invoices ───── */}
-          <section className="space-y-3">
-            <h2 className="text-base font-semibold">Invoices</h2>
-            {invoices?.length ? (
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Number</th>
-                    <th>Issued</th>
-                    <th>Due / paid</th>
-                    <th className="text-right">Amount</th>
-                    <th className="text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map((i) => (
-                    <tr key={i.id}>
-                      <td className="font-medium">
-                        <Link href={`/app/invoices/${i.id}`} className="hover:text-brand">
-                          {i.number}
-                        </Link>
-                      </td>
-                      <td className="text-muted">{date(i.issue_date)}</td>
-                      <td className="text-muted">{i.status === "paid" ? date(i.paid_date) : date(i.due_date)}</td>
-                      <td className="text-right">{money(i.total)}</td>
-                      <td className="text-right">
-                        <InvoiceBadge status={i.status} dueDate={i.due_date} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className="text-sm text-muted">No invoices yet.</p>
-            )}
-          </section>
-
-          {/* ───── money ───── */}
-          <section className="space-y-3">
-            <h2 className="text-base font-semibold">Money in &amp; out</h2>
-            <AddTransaction options={forOpts.filter((o) => o.value)} defaultFor={`c:${client.id}`} />
-            {txns?.length ? (
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>What for</th>
-                    <th className="hidden sm:table-cell">Project</th>
-                    <th className="text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {txns.map((t) => (
-                    <tr key={t.id}>
-                      <td className="whitespace-nowrap text-muted">{date(t.date)}</td>
-                      <td>
-                        {t.description || t.category}
-                        <span className="text-muted"> · {t.category}</span>
-                      </td>
-                      <td className="hidden py-1.5 sm:table-cell">
-                        {t.invoice_id ? (
-                          <span className="text-muted">{sorted.find((p) => p.id === t.project_id)?.name ?? "—"}</span>
-                        ) : (
-                          <AutoSelect label="Project" value={forValue(t)} options={forOpts} onSave={setTransactionFor.bind(null, t.id)} className="input w-44 py-1 text-xs" />
-                        )}
-                      </td>
-                      <td className={`text-right font-medium whitespace-nowrap ${t.kind === "income" ? "text-good" : ""}`}>
-                        {t.kind === "income" ? "+" : "−"}
-                        {money(t.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <td colSpan={2}>Profit from {client.name}</td>
-                    <td className="hidden sm:table-cell" />
-                    <td className="text-right whitespace-nowrap">{money(lifetime - costs)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            ) : (
-              <p className="text-sm text-muted">Nothing yet. Paid invoices land here, and you can log costs for this client or one of their projects.</p>
-            )}
-          </section>
-        </div>
-
-        {/* ───── side: client page + details ───── */}
-        <aside className="space-y-8 text-sm">
-          <section className="space-y-2.5">
-            <h2 className="h2">Client page</h2>
+      <Section id="c-portal" title="Client page" meta={client.pin_hash ? (isLocked(client) ? "On · locked after wrong PINs" : "On") : "Off"}>
+        <div className="max-w-xl space-y-2.5 text-sm">
             <p className="text-muted">
               A private page where {client.contact_name || "they"} can follow progress, tick off what you need, message you and see invoices. Opened with a
               PIN.
@@ -258,23 +254,22 @@ export default async function ClientPage({ params }: PageProps<"/app/clients/[id
                 <Submit className="btn">Turn on</Submit>
               </form>
             )}
-          </section>
+        </div>
+      </Section>
 
-          <form action={updateClient} className="space-y-3 border-t border-line pt-6">
-            <h2 className="h2">Details</h2>
+      <Section id="c-details" title="Details" meta={[client.contact_name, client.email, client.phone].filter(Boolean).join(" · ") || "Contact, address and notes"} defaultOpen={false}>
+        <form action={updateClient} className="max-w-xl space-y-3">
             <input type="hidden" name="id" value={client.id} />
             <ClientFields client={client} compact />
             <Submit className="btn-quiet">Save details</Submit>
-          </form>
-
-          <form action={deleteClient} className="border-t border-line pt-4">
-            <input type="hidden" name="id" value={client.id} />
-            <ConfirmSubmit className="btn-danger -ml-2.5 text-xs" message={`Delete ${client.name}? Their projects go too; invoices stay, without a client.`}>
-              Delete client
-            </ConfirmSubmit>
-          </form>
-        </aside>
-      </div>
+        </form>
+        <form action={deleteClient} className="border-t border-line pt-4">
+          <input type="hidden" name="id" value={client.id} />
+          <ConfirmSubmit className="btn-danger -ml-2.5 text-xs" message={`Delete ${client.name}? Their projects go too; invoices stay, without a client.`}>
+            Delete client
+          </ConfirmSubmit>
+        </form>
+      </Section>
     </div>
   );
 }
@@ -321,7 +316,7 @@ function ProjectBlock({ project: p, client, tasks, messages, costs, today }: { p
             <TaskList tasks={mine} today={today} empty="Nothing on your list." />
             <form action={addTask} className="mt-1.5 flex flex-wrap gap-1.5">
               <input type="hidden" name="project_id" value={p.id} />
-              <input name="title" required className="input min-w-40 flex-1 basis-full py-1 sm:basis-auto" placeholder="Add a to-do" aria-label="New to-do" />
+              <input name="title" required className="input min-w-40 flex-1 basis-full py-1 sm:basis-0" placeholder="Add a to-do" aria-label="New to-do" />
               <input name="due" type="date" className="input w-32 py-1 text-xs" aria-label="Due date" />
               <label className="flex shrink-0 cursor-pointer items-center gap-1 text-xs text-muted" title="Private: not shown on the client page">
                 <input type="checkbox" name="private" className="accent-brand" /> Private
