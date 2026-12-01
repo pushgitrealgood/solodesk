@@ -14,7 +14,6 @@ export function SectionNav({ scope, sections, hidden: initialHidden, paths, matc
   const [order, setOrder] = useState(sections.map((s) => s.id));
   const [hidden, setHidden] = useState(initialHidden);
   const [dragging, setDragging] = useState<string | null>(null);
-  const [showHidden, setShowHidden] = useState(false);
   const [, start] = useTransition();
   const list = useRef<HTMLUListElement>(null);
   const label = (id: string) => sections.find((s) => s.id === id)?.label ?? id;
@@ -78,7 +77,7 @@ export function SectionNav({ scope, sections, hidden: initialHidden, paths, matc
               type="button"
               onClick={() => toggle(id)}
               aria-label={`Hide ${label(id)}`}
-              title="Hide this section"
+              title="Hide from the menu (bring it back in Settings)"
               className="px-1.5 py-1 text-xs text-muted opacity-60 hover:text-ink md:opacity-0 md:group-hover:opacity-100"
             >
               hide
@@ -86,25 +85,6 @@ export function SectionNav({ scope, sections, hidden: initialHidden, paths, matc
           </li>
         ))}
       </ul>
-      {hidden.length > 0 && (
-        <div className="pl-6 text-xs">
-          <button type="button" onClick={() => setShowHidden(!showHidden)} className="text-muted hover:text-ink">
-            {showHidden ? "Hide list" : `${hidden.length} hidden`}
-          </button>
-          {showHidden && (
-            <ul className="mt-1 space-y-0.5">
-              {hidden.map((id) => (
-                <li key={id} className="flex items-center gap-2 text-muted">
-                  <span className="truncate">{label(id)}</span>
-                  <button type="button" onClick={() => toggle(id)} className="ml-auto text-brand hover:underline">
-                    show
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
     </div>
   );
 }

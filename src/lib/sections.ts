@@ -15,24 +15,26 @@ export const MONEY_TABS = [
   { id: "tax", label: "Tax", path: "/app/tax" },
 ];
 
+/** A client's tabs, and the sections each one shows. */
 export const CLIENT_SECTIONS: SectionDef[] = [
   { id: "c-projects", label: "Projects" },
-  { id: "c-quotes", label: "Quotes" },
-  { id: "c-invoices", label: "Invoices" },
-  { id: "c-money", label: "Money in & out" },
-  { id: "c-portal", label: "Client page" },
+  { id: "c-money", label: "Money" },
   { id: "c-details", label: "Details" },
 ];
+export const CLIENT_TAB_BLOCKS: Record<string, string[]> = {
+  "c-projects": ["c-projects"],
+  "c-money": ["c-invoices", "c-quotes", "c-money"],
+  "c-details": ["c-portal", "c-details"],
+};
 
 /** Client tab → URL segment under /app/clients/<id> (projects is the client's main page). */
 export const CLIENT_SLUG: Record<string, string> = {
   "c-projects": "",
-  "c-quotes": "quotes",
-  "c-invoices": "invoices",
   "c-money": "money",
-  "c-portal": "client-page",
   "c-details": "details",
 };
+/** Old tab addresses → the tab they're in now. */
+export const CLIENT_OLD_SLUG: Record<string, string> = { quotes: "money", invoices: "money", "client-page": "details" };
 
 /** Sidebar page → its link, and the paths that light it up. */
 export const OVERVIEW_PATH: Record<string, string> = {

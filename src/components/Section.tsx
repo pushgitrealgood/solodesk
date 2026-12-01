@@ -3,9 +3,10 @@
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 /** Inside <SectionPage>, a Section renders as the page itself: a page heading, always open. */
-const PageMode = createContext<false | { hideTitle: boolean }>(false);
-export const SectionPage = ({ children, hideTitle = false }: { children: ReactNode; hideTitle?: boolean }) => (
-  <PageMode.Provider value={{ hideTitle }}>{children}</PageMode.Provider>
+const PageMode = createContext<false | { hideTitle: boolean; sub: boolean }>(false);
+/** `sub`: several sections share the page, each with a smaller heading. */
+export const SectionPage = ({ children, hideTitle = false, sub = false }: { children: ReactNode; hideTitle?: boolean; sub?: boolean }) => (
+  <PageMode.Provider value={{ hideTitle, sub }}>{children}</PageMode.Provider>
 );
 
 // open / closed is remembered per section in this browser (falls back to the default when storage is unavailable)
@@ -65,10 +66,10 @@ export function Section({
 
   if (page) {
     return (
-      <section id={id} className="space-y-5">
+      <section id={id} className={page.sub ? "space-y-3 border-t border-line pt-5 first:border-t-0 first:pt-0" : "space-y-5"}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="mr-auto min-w-0">
-            {!page.hideTitle && <h1 className="h1">{title}</h1>}
+            {!page.hideTitle && (page.sub ? <h2 className="text-base font-semibold">{title}</h2> : <h1 className="h1">{title}</h1>)}
             {meta && <p className={page.hideTitle ? "font-medium" : "text-sm text-muted"}>{meta}</p>}
           </div>
           {actions}

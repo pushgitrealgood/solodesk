@@ -2,7 +2,8 @@ import { Submit } from "@/components/ui";
 import { requireUser } from "@/lib/supabase/server";
 import { STUDENT_LOAN_PLANS } from "@/lib/tax";
 import type { Business } from "@/lib/types";
-import { saveBusiness } from "../actions";
+import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
+import { saveBusiness, saveMenu } from "../actions";
 
 export const metadata = { title: "Settings" };
 
@@ -12,8 +13,10 @@ export default async function SettingsPage() {
   const { data: claims } = await supabase.auth.getClaims();
   const email = (claims?.claims?.email as string | undefined) ?? "";
 
+  const menu = arrange(OVERVIEW_SECTIONS, b?.prefs?.overview);
   return (
-    <form action={saveBusiness} className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-8">
+    <form action={saveBusiness} className="space-y-6">
       <h1 className="h1">Settings</h1>
       <section className="card grid gap-3 sm:grid-cols-2">
         <h2 className="h2 sm:col-span-2">Your business</h2>
@@ -72,6 +75,28 @@ export default async function SettingsPage() {
       <Submit>Save settings</Submit>
       <p className="text-xs text-muted">Signed in as {email}.</p>
     </form>
+
+    <form action={saveMenu} className="card space-y-3">
+      <h2 className="h2">Menu</h2>
+      <p className="text-sm text-muted">The pages in the sidebar and on Home. Drag them in the sidebar to reorder.</p>
+      <ul className="space-y-1.5 text-sm">
+        {menu.all.map((d) => (
+          <li key={d.id}>
+            <input type="hidden" name="all" value={d.id} />
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="shown" value={d.id} defaultChecked={!menu.hiddenIds.has(d.id)} className="accent-brand" /> {d.label}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="flex gap-2">
+        <Submit className="btn-quiet">Save menu</Submit>
+        <button name="reset" value="1" className="btn-quiet">
+          Reset to the standard menu
+        </button>
+      </div>
+    </form>
+    </div>
   );
 }
 

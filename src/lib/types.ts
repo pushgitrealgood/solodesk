@@ -70,6 +70,7 @@ export interface Task {
   for_client: boolean;
   visible_to_client: boolean;
   position: number;
+  done_at?: string | null;
 }
 
 export interface Message {

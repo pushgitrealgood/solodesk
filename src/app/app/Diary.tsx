@@ -1,25 +1,17 @@
 import Link from "next/link";
+import { DiaryCalendar, DOT, KIND_LABEL, ReminderForm, type DiaryKind } from "@/components/DiaryCalendar";
 import { Reveal } from "@/components/Reveal";
+import { forOptions } from "@/lib/forOptions";
 import { Section } from "@/components/Section";
-import { ActionButton, AutoCheck, Submit } from "@/components/ui";
+import { ActionButton, AutoCheck } from "@/components/ui";
 import { date, money0, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import { isoDaysFromToday, todayIso } from "@/lib/tax";
 import type { Task } from "@/lib/types";
-import { addReminder, deleteTask, toggleTask } from "./actions";
+import { deleteTask, toggleTask } from "./actions";
 
-type Kind = "todo" | "reminder" | "invoice" | "project" | "tax" | "quote";
+type Kind = DiaryKind;
 type Item = { date: string | null; kind: Kind; title: string; sub?: string; href?: string; task?: Task };
-
-const DOT: Record<Kind, string> = {
-  todo: "bg-ink",
-  reminder: "bg-brand",
-  invoice: "bg-warn",
-  project: "bg-good",
-  tax: "bg-bad",
-  quote: "bg-muted",
-};
-const KIND_LABEL: Record<Kind, string> = { todo: "To-do", reminder: "Reminder", invoice: "Invoice due", project: "Project due", tax: "Tax", quote: "Quote expires" };
 
 /** Everything with a date: to-dos, reminders, invoices due, project deadlines, quote expiry and tax dates, as a month calendar and a list. */
 export async function Diary({ month, taxDates }: { month?: string; taxDates: { date: string; label: string }[] }) {
@@ -33,6 +25,7 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
     supabase.from("quotes").select("id, number, title, client_id, valid_until").eq("status", "sent").not("valid_until", "is", null),
   ]);
   const clientName = (id: string | null) => clients?.find((c) => c.id === id)?.name ?? "";
+  const forOpts = forOptions((clients ?? []).filter((c) => c.status !== "past"), (projects ?? []).filter((p) => p.status !== "done"));
   const project = (id: string | null) => projects?.find((p) => p.id === id);
   const clientHref = (id: string | null, hash = "") => (id ? `/app/clients/${id}${hash}` : undefined);
 
@@ -93,30 +86,12 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
               </Link>
             </nav>
           </div>
-          <div className="grid grid-cols-7 border-t border-l border-line text-xs">
-            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-              <div key={d} className="border-r border-b border-line bg-paper px-1.5 py-1 text-muted">
-                {d}
-              </div>
-            ))}
-            {cells.map((d, i) => {
-              const day = d ? items.filter((it) => it.date === d) : [];
-              return (
-                <div key={i} className={`min-h-16 border-r border-b border-line p-1 sm:min-h-20 ${!d ? "bg-paper/60" : ""} ${d === today ? "bg-brand-soft" : ""}`}>
-                  {d && <p className={`mb-0.5 tabular-nums ${d === today ? "font-semibold text-brand" : "text-muted"}`}>{Number(d.slice(8))}</p>}
-                  <ul className="space-y-0.5">
-                    {day.slice(0, 3).map((it, j) => (
-                      <li key={j} className="flex items-center gap-1" title={`${KIND_LABEL[it.kind]}: ${it.title}${it.sub ? ` (${it.sub})` : ""}`}>
-                        <span className={`size-1.5 shrink-0 rounded-full ${DOT[it.kind]}`} />
-                        <span className="hidden truncate sm:inline">{it.title}</span>
-                      </li>
-                    ))}
-                    {day.length > 3 && <li className="text-muted">+{day.length - 3}</li>}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
+          <DiaryCalendar
+            cells={cells}
+            today={today}
+            options={forOpts}
+            entries={items.map((it) => ({ date: it.date, kind: it.kind, title: it.title, sub: it.sub, href: it.href, taskId: it.task?.id }))}
+          />
           <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
             {(Object.keys(DOT) as Kind[]).map((k) => (
               <span key={k} className="flex items-center gap-1">
@@ -129,25 +104,7 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
         {/* the list */}
         <div className="space-y-4 text-sm">
           <Reveal label="+ Add a reminder" primary>
-            <form action={addReminder} className="space-y-1.5">
-              <input name="title" required autoFocus className="input" placeholder="Remind me to… e.g. Chase Hartley about photos" aria-label="Reminder" />
-              <div className="flex gap-1.5">
-                <input name="due" type="date" className="input w-36" aria-label="When" />
-                <select name="client_id" className="input min-w-0 flex-1" aria-label="Client (optional)">
-                  <option value="">No client</option>
-                  {(clients ?? [])
-                    .filter((c) => c.status !== "past")
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                </select>
-                <Submit className="btn px-3" pendingText="…">
-                  Add
-                </Submit>
-              </div>
-            </form>
+            <ReminderForm options={forOpts} defaultDate={today} />
           </Reveal>
           <Group title="Overdue" items={overdue} today={today} tone="text-bad" />
           <Group title="Next two weeks" items={upcoming} today={today} empty="Nothing in the next two weeks." />

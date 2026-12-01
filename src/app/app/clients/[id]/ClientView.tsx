@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ClientBadge, InvoiceBadge, ProjectBadge } from "@/components/badges";
 import { ClientFields } from "@/components/ClientFields";
 import { Section, SectionPage } from "@/components/Section";
+import { SortTable } from "@/components/SortTable";
 import { Reveal } from "@/components/Reveal";
 import { PROOF_STATUS } from "@/lib/proofs";
 import { AutoSelect, ConfirmSubmit, CopyButton, Submit } from "@/components/ui";
@@ -12,7 +13,7 @@ import { isLocked } from "@/lib/portal";
 import { siteUrl } from "@/lib/site";
 import { requireUser } from "@/lib/supabase/server";
 import { forOptions, forValue } from "@/lib/forOptions";
-import { CLIENT_SECTIONS, CLIENT_SLUG } from "@/lib/sections";
+import { CLIENT_SECTIONS, CLIENT_SLUG, CLIENT_TAB_BLOCKS } from "@/lib/sections";
 import {
   PROJECT_STATUS,
   type Client,
@@ -161,34 +162,23 @@ export async function ClientView({ id, section }: { id: string; section: string 
           }
         >
             {invoices?.length ? (
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Number</th>
-                    <th>Issued</th>
-                    <th>Due / paid</th>
-                    <th className="text-right">Amount</th>
-                    <th className="text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map((i) => (
-                    <tr key={i.id}>
-                      <td className="font-medium">
-                        <Link href={`/app/invoices/${i.id}`} className="hover:text-brand">
-                          {i.number}
-                        </Link>
-                      </td>
-                      <td className="text-muted">{date(i.issue_date)}</td>
-                      <td className="text-muted">{i.status === "paid" ? date(i.paid_date) : date(i.due_date)}</td>
-                      <td className="text-right">{money(i.total)}</td>
-                      <td className="text-right">
-                        <InvoiceBadge status={i.status} dueDate={i.due_date} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <SortTable
+                columns={[{ label: "Number" }, { label: "Issued" }, { label: "Due / paid" }, { label: "Amount", right: true }, { label: "Status", right: true }]}
+                initial={1}
+                rows={invoices.map((i) => ({
+                  key: i.id,
+                  sort: [i.number, i.issue_date, (i.status === "paid" ? i.paid_date : i.due_date) ?? "", Number(i.total), i.status === "sent" && i.due_date < today ? 0 : i.status === "sent" ? 1 : i.status === "draft" ? 2 : 3],
+                  cells: [
+                    <Link key="n" href={`/app/invoices/${i.id}`} className="font-medium hover:text-brand">
+                      {i.number}
+                    </Link>,
+                    <span key="i" className="text-muted">{date(i.issue_date)}</span>,
+                    <span key="d" className="text-muted">{i.status === "paid" ? date(i.paid_date) : date(i.due_date)}</span>,
+                    money(i.total),
+                    <InvoiceBadge key="s" status={i.status} dueDate={i.due_date} />,
+                  ],
+                }))}
+              />
             ) : (
               <p className="text-sm text-muted">No invoices yet.</p>
             )}
@@ -403,7 +393,17 @@ export async function ClientView({ id, section }: { id: string; section: string 
           </Link>
         ))}
       </nav>
-      <SectionPage hideTitle>{blocks[current]}</SectionPage>
+      {CLIENT_TAB_BLOCKS[current].length === 1 ? (
+        <SectionPage hideTitle>{blocks[current]}</SectionPage>
+      ) : (
+        <div className="space-y-8">
+          <SectionPage sub>
+            {CLIENT_TAB_BLOCKS[current].map((b) => (
+              <Fragment key={b}>{blocks[b]}</Fragment>
+            ))}
+          </SectionPage>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,7 +6,9 @@ import { Reveal } from "@/components/Reveal";
 import { ActionButton, AutoCheck, AutoSelect, ConfirmSubmit, Submit } from "@/components/ui";
 import { date, hm, money, money0, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
-import { PROJECT_STATUS, type Client, type Invoice, type Message, type Project, type ProjectStatus, type Proof, type Task, type TimeEntry } from "@/lib/types";
+import { ProjectTimeline } from "@/components/ProjectTimeline";
+import { projectEvents } from "@/lib/timeline";
+import { PROJECT_STATUS, type Client, type Invoice, type Message, type Project, type ProjectStatus, type Proof, type Quote, type Task, type TimeEntry } from "@/lib/types";
 import { TimePanel } from "../../clients/[id]/ProjectExtras";
 import { ProjectProofs } from "./ProjectProofs";
 import { addTask, deleteProject, deleteTask, postMessage, setProjectStatus, toggleTask, updateProject } from "../../actions";
@@ -32,14 +34,15 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const { supabase } = await requireUser();
   const { data: p } = await supabase.from("projects").select("*").eq("id", id).maybeSingle<Project>();
   if (!p) notFound();
-  const [{ data: client }, { data: tasks }, { data: messages }, { data: proofs }, { data: time }, { data: invoices }, { data: costs }] = await Promise.all([
+  const [{ data: client }, { data: tasks }, { data: messages }, { data: proofs }, { data: time }, { data: invoices }, { data: costs }, { data: quotes }] = await Promise.all([
     p.client_id ? supabase.from("clients").select("*").eq("id", p.client_id).maybeSingle<Client>() : Promise.resolve({ data: null }),
     supabase.from("tasks").select("*").eq("project_id", id).order("done").order("position").returns<Task[]>(),
     supabase.from("messages").select("*").eq("project_id", id).order("created_at").returns<Message[]>(),
     supabase.from("proofs").select("*").eq("project_id", id).returns<Proof[]>(),
     supabase.from("time_entries").select("*").eq("project_id", id).returns<TimeEntry[]>(),
-    supabase.from("invoices").select("id, number, total, status").eq("project_id", id).returns<Invoice[]>(),
+    supabase.from("invoices").select("id, number, total, status, issue_date, due_date, paid_date").eq("project_id", id).returns<Invoice[]>(),
     supabase.from("transactions").select("amount").eq("project_id", id).eq("kind", "expense"),
+    supabase.from("quotes").select("number, status, responded_at").eq("project_id", id).returns<Quote[]>(),
   ]);
   const today = new Date().toISOString().slice(0, 10);
   const all = tasks ?? [];
@@ -93,6 +96,12 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <Stat label="Time" value={`${hm(minutes)} h`} />
           <Stat label="Due" value={p.due ? date(p.due) : "—"} tone={p.due && p.due < today && p.status !== "done" ? "text-bad" : ""} />
         </div>
+        <ProjectTimeline
+          start={p.created_at.slice(0, 10)}
+          due={p.due}
+          today={today}
+          events={projectEvents({ tasks: all, proofs: proofs ?? [], invoices: invoices ?? [], quotes: quotes ?? [] })}
+        />
         <nav className="tabs" aria-label="Project">
           {TABS.map((t) => (
             <Link

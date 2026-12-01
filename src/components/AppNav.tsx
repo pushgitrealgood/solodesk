@@ -85,7 +85,11 @@ export function AppNav({
                     <div key={c.id}>
                       <Link href={`/app/clients/${c.id}`} className={`${item} md:py-1 ${active ? on : off}`}>
                         <span className="truncate">{c.name}</span>
-                        {c.owed > 0 && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-warn" title="Has unpaid invoices" />}
+                        {c.owed > 0 && (
+                          <span className="ml-auto shrink-0 rounded bg-warn-soft px-1 text-[11px] font-medium text-warn tabular-nums" title={`${c.owed} unpaid invoice${c.owed === 1 ? "" : "s"}`}>
+                            {c.owed} unpaid
+                          </span>
+                        )}
                       </Link>
                     </div>
                   );

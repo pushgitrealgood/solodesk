@@ -533,7 +533,9 @@ export async function addReminder(fd: FormData) {
   const { supabase } = await requireUser();
   const title = str(fd, "title");
   if (!title) return;
-  check(await supabase.from("tasks").insert({ title, due: optionalDate(fd, "due"), client_id: uuid(str(fd, "client_id")), visible_to_client: false }));
+  // "for": p:<project> (a private to-do on that project) or c:<client>; client_id still works on its own
+  const target = str(fd, "for") ? await forTarget(supabase, str(fd, "for")) : { project_id: null, client_id: uuid(str(fd, "client_id")) };
+  check(await supabase.from("tasks").insert({ title, due: optionalDate(fd, "due"), ...target, visible_to_client: false }));
   refresh();
 }
 
@@ -663,7 +665,7 @@ export async function deleteQuote(fd: FormData) {
   if (!id) return;
   const { data } = await supabase.from("quotes").delete().eq("id", id).select("client_id").maybeSingle();
   refresh();
-  redirect(data?.client_id ? `/app/clients/${data.client_id}/quotes` : "/app");
+  redirect(data?.client_id ? `/app/clients/${data.client_id}/money` : "/app");
 }
 
 // ───────── time ─────────
@@ -814,6 +816,31 @@ export async function markActivitySeen() {
   const { supabase, userId } = await requireUser();
   const { data } = await supabase.from("businesses").select("prefs").eq("owner_id", userId).maybeSingle();
   const prefs = { ...((data?.prefs as Record<string, unknown>) ?? {}), seen_at: new Date().toISOString() };
+  check(await supabase.from("businesses").upsert({ owner_id: userId, prefs }, { onConflict: "owner_id" }));
+  refresh();
+}
+
+/** Edit a to-do or reminder's title and date (from the diary). */
+export async function updateTask(fd: FormData) {
+  const { supabase } = await requireUser();
+  const id = uuid(str(fd, "id"));
+  const title = str(fd, "title");
+  if (!id || !title) return;
+  check(await supabase.from("tasks").update({ title, due: optionalDate(fd, "due") }).eq("id", id));
+  refresh();
+}
+
+/** Settings → Menu: which pages show in the sidebar (and on Home), or reset to the standard menu. */
+export async function saveMenu(fd: FormData) {
+  const { supabase, userId } = await requireUser();
+  const { data } = await supabase.from("businesses").select("prefs").eq("owner_id", userId).maybeSingle();
+  const prefs = { ...((data?.prefs as Record<string, unknown>) ?? {}) } as Record<string, unknown> & { overview?: { order?: string[]; hidden?: string[] } };
+  if (str(fd, "reset") === "1") delete prefs.overview;
+  else {
+    const shown = new Set(fd.getAll("shown").map(String));
+    const all = fd.getAll("all").map(String).filter((x) => /^[a-z-]{1,30}$/.test(x));
+    prefs.overview = { order: prefs.overview?.order ?? all, hidden: all.filter((x) => !shown.has(x)) };
+  }
   check(await supabase.from("businesses").upsert({ owner_id: userId, prefs }, { onConflict: "owner_id" }));
   refresh();
 }

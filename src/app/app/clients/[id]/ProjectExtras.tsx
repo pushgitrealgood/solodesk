@@ -3,6 +3,7 @@ import { Submit } from "@/components/ui";
 import { RunningNote, TimeRows } from "@/components/TimeRows";
 import { Reveal } from "@/components/Reveal";
 import { hm, money } from "@/lib/format";
+import { todayIso } from "@/lib/tax";
 import type { Project, TimeEntry } from "@/lib/types";
 import { addTime } from "../../actions";
 
@@ -29,7 +30,7 @@ export function TimePanel({ project, entries }: { project: Project; entries: Tim
             <form action={addTime} className="flex flex-wrap gap-1.5">
               <input type="hidden" name="project_id" value={project.id} />
               <input name="duration" required autoFocus className="input w-20" placeholder="1:30" aria-label="Time (hours, or h:mm)" />
-              <input name="date" type="date" className="input w-40" aria-label="Date" />
+              <input name="date" type="date" defaultValue={todayIso()} className="input w-40" aria-label="Date" />
               <input name="note" className="input min-w-40 flex-1" placeholder="What on" aria-label="What on" />
               <Submit pendingText="…">Log</Submit>
             </form>

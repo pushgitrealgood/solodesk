@@ -50,7 +50,7 @@ export async function ProjectProofs({ project, v }: { project: Project; v?: stri
           <p className="text-sm text-warn">
             {client ? `${who} can't see proofs yet: ` : "No client on this project. "}
             {client && !client.pin_hash && (
-              <Link href={`/app/clients/${client.id}/client-page`} className="link">
+              <Link href={`/app/clients/${client.id}/details`} className="link">
                 turn on their client page
               </Link>
             )}

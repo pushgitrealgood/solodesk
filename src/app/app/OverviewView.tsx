@@ -7,6 +7,7 @@ import { InvoiceBadge } from "@/components/badges";
 import { AddTransaction, ImportCsv } from "@/components/MoneyForms";
 import { MonthBars } from "@/components/MonthBars";
 import { Section, SectionPage } from "@/components/Section";
+import { SortTable } from "@/components/SortTable";
 import { Reveal } from "@/components/Reveal";
 import { ActionButton, AutoSelect, Submit } from "@/components/ui";
 import { date, money, money0, pct, relDays } from "@/lib/format";
@@ -128,46 +129,30 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
           }
         >
           {invoices?.length ? (
-            <div className="overflow-x-auto">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Number</th>
-                    <th>Client</th>
-                    <th>Issued</th>
-                    <th>Due / paid</th>
-                    <th className="text-right">Amount</th>
-                    <th className="text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map((i) => (
-                    <tr key={i.id}>
-                      <td className="font-medium">
-                        <Link href={`/app/invoices/${i.id}`} className="hover:text-brand">
-                          {i.number}
-                        </Link>
-                      </td>
-                      <td>
-                        {i.client_id ? (
-                          <Link href={`/app/clients/${i.client_id}`} className="hover:text-brand">
-                            {clientName(i.client_id)}
-                          </Link>
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
-                      </td>
-                      <td className="text-muted">{date(i.issue_date)}</td>
-                      <td className="text-muted">{i.status === "paid" ? date(i.paid_date) : date(i.due_date)}</td>
-                      <td className="text-right">{money(i.total)}</td>
-                      <td className="text-right">
-                        <InvoiceBadge status={i.status} dueDate={i.due_date} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <SortTable
+              columns={[{ label: "Number" }, { label: "Client" }, { label: "Issued" }, { label: "Due / paid" }, { label: "Amount", right: true }, { label: "Status", right: true }]}
+              initial={2}
+              rows={invoices.map((i) => ({
+                key: i.id,
+                sort: [i.number, clientName(i.client_id), i.issue_date, (i.status === "paid" ? i.paid_date : i.due_date) ?? "", Number(i.total), statusRank(i, today)],
+                cells: [
+                  <Link key="n" href={`/app/invoices/${i.id}`} className="font-medium hover:text-brand">
+                    {i.number}
+                  </Link>,
+                  i.client_id ? (
+                    <Link key="c" href={`/app/clients/${i.client_id}`} className="hover:text-brand">
+                      {clientName(i.client_id)}
+                    </Link>
+                  ) : (
+                    <span key="c" className="text-muted">—</span>
+                  ),
+                  <span key="i" className="text-muted">{date(i.issue_date)}</span>,
+                  <span key="d" className="text-muted">{i.status === "paid" ? date(i.paid_date) : date(i.due_date)}</span>,
+                  money(i.total),
+                  <InvoiceBadge key="s" status={i.status} dueDate={i.due_date} />,
+                ],
+              }))}
+            />
           ) : (
             <p className="text-sm text-muted">No invoices yet. Make one here or from a client.</p>
           )}
@@ -461,6 +446,8 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
     </div>
   );
 }
+
+const statusRank = (i: { status: string; due_date: string }, today: string) => (i.status === "sent" && i.due_date < today ? 0 : i.status === "sent" ? 1 : i.status === "draft" ? 2 : 3);
 
 function Stat({ label, value, note, accent, bad }: { label: string; value: string; note?: string; accent?: boolean; bad?: boolean }) {
   return (
