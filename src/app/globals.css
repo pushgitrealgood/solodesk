@@ -84,6 +84,16 @@ table,
   .seg > [aria-current] {
     @apply bg-paper font-semibold text-ink shadow-[inset_0_1px_2px_rgb(0_0_0/0.06)];
   }
+  /* tab bar: scrolls sideways on small screens, never shows a scrollbar */
+  .tabs {
+    @apply flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
+  }
+  .tabs > a {
+    @apply shrink-0 border-b-2 border-transparent px-3 py-2 text-muted hover:text-ink;
+  }
+  .tabs > a[aria-current] {
+    @apply border-brand font-semibold text-ink;
+  }
   /* plain data table */
   .tbl {
     @apply w-full text-sm;

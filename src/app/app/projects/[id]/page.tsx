@@ -6,7 +6,8 @@ import { ActionButton, AutoCheck, AutoSelect, ConfirmSubmit, Submit } from "@/co
 import { date, hm, money, money0, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import { PROJECT_STATUS, type Client, type Invoice, type Message, type Project, type ProjectStatus, type Proof, type Task, type TimeEntry } from "@/lib/types";
-import { ProofsPanel, TimePanel } from "../../clients/[id]/ProjectExtras";
+import { TimePanel } from "../../clients/[id]/ProjectExtras";
+import { ProjectProofs } from "./ProjectProofs";
 import { addTask, createInvoice, deleteProject, deleteTask, postMessage, setProjectStatus, toggleTask, updateProject } from "../../actions";
 
 const ORDER: ProjectStatus[] = ["active", "quoted", "enquiry", "on_hold", "done"];
@@ -27,7 +28,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const { id } = await params;
   const sp = await searchParams;
   const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "todos";
-  const { supabase, userId } = await requireUser();
+  const { supabase } = await requireUser();
   const { data: p } = await supabase.from("projects").select("*").eq("id", id).maybeSingle<Project>();
   if (!p) notFound();
   const [{ data: client }, { data: tasks }, { data: messages }, { data: proofs }, { data: time }, { data: invoices }, { data: costs }] = await Promise.all([
@@ -91,13 +92,12 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <Stat label="Time" value={`${hm(minutes)} h`} />
           <Stat label="Due" value={p.due ? date(p.due) : "—"} tone={p.due && p.due < today && p.status !== "done" ? "text-bad" : ""} />
         </div>
-        <nav className="flex gap-1 overflow-x-auto border-b border-line text-sm" aria-label="Project">
+        <nav className="tabs" aria-label="Project">
           {TABS.map((t) => (
             <Link
               key={t.id}
               href={t.id === "todos" ? `/app/projects/${p.id}` : `/app/projects/${p.id}?tab=${t.id}`}
               aria-current={tab === t.id ? "page" : undefined}
-              className={`-mb-px shrink-0 border-b-2 px-3 py-2 ${tab === t.id ? "border-brand font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}`}
             >
               {t.label}
               {counts[t.id] && <span className="ml-1.5 text-xs font-normal text-muted">{counts[t.id]}</span>}
@@ -148,7 +148,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         </div>
       )}
 
-      {tab === "proofs" && <ProofsPanel project={p} proofs={proofs ?? []} userId={userId} portalOn={!!client?.pin_hash} />}
+      {tab === "proofs" && <ProjectProofs project={p} v={typeof sp.v === "string" ? sp.v : undefined} />}
 
       {tab === "time" && <TimePanel project={p} entries={time ?? []} />}
 

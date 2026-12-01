@@ -3,7 +3,7 @@ import { getPortalClient, isUnlocked } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/server";
 
 /** A proof file for the client (behind their PIN), through a short-lived link. */
-export async function GET(_request: Request, { params }: RouteContext<"/p/[key]/proofs/[id]">) {
+export async function GET(_request: Request, { params }: RouteContext<"/p/[key]/files/[id]">) {
   const { key, id } = await params;
   const client = await getPortalClient(key);
   const notFound = new NextResponse("Not found", { status: 404 });

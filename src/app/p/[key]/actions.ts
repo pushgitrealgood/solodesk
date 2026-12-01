@@ -65,28 +65,19 @@ export async function clientToggleTask(key: string, projectId: string, taskId: s
 
 const isId = (s: string) => /^[0-9a-f-]{36}$/.test(s);
 
-/** The client approves a proof or asks for changes; it's noted in the project's messages too. */
-export async function respondProof(key: string, proofId: string, fd: FormData) {
+/** The client approves a proof or asks for changes (shown in the proof conversation). */
+export async function respondProof(key: string, proofId: string, decision: "approved" | "changes", fd: FormData) {
   const client = await getPortalClient(key);
   if (!client || !(await isUnlocked(client)) || !isId(proofId)) return;
   const db = createAdminClient();
   const { data: proof } = await db.from("proofs").select("id, version, title, status, project_id, owner_id, projects!inner(client_id, shared)").eq("id", proofId).maybeSingle();
   const project = proof?.projects as unknown as { client_id: string; shared: boolean } | undefined;
   if (!proof || !project || project.client_id !== client.id || !project.shared || proof.status !== "waiting") return;
-  const decision = String(fd.get("decision") ?? "");
   if (decision !== "approved" && decision !== "changes") return;
   const comment = String(fd.get("comment") ?? "").trim().slice(0, 5000);
   const name = String(fd.get("name") ?? "").trim().slice(0, 100) || client.contact_name || client.name;
   await db.from("proofs").update({ status: decision, client_comment: comment, responded_by: name, responded_at: new Date().toISOString() }).eq("id", proofId);
-  const label = `proof v${proof.version}${proof.title ? ` (${proof.title})` : ""}`;
-  await db.from("messages").insert({
-    owner_id: proof.owner_id,
-    project_id: proof.project_id,
-    from_client: true,
-    author: name,
-    body: decision === "approved" ? `✓ Approved ${label}.${comment ? `\n${comment}` : ""}` : `Changes requested on ${label}${comment ? `:\n${comment}` : "."}`,
-  });
-  revalidatePath(`/p/${key}`);
+  revalidatePath(`/p/${key}`, "layout");
   revalidatePath("/app", "layout");
 }
 
@@ -142,5 +133,19 @@ export async function respondQuote(key: string, quoteId: string, fd: FormData) {
     }
   }
   revalidatePath(`/p/${key}`);
+  revalidatePath("/app", "layout");
+}
+
+/** The client comments on a proof without approving or asking for changes. */
+export async function clientProofComment(key: string, proofId: string, fd: FormData) {
+  const client = await getPortalClient(key);
+  if (!client || !(await isUnlocked(client)) || !isId(proofId)) return;
+  const db = createAdminClient();
+  const { data: proof } = await db.from("proofs").select("id, owner_id, project_id, projects!inner(client_id, shared)").eq("id", proofId).maybeSingle();
+  const project = proof?.projects as unknown as { client_id: string; shared: boolean } | undefined;
+  const body = String(fd.get("comment") ?? fd.get("body") ?? "").trim().slice(0, 5000);
+  if (!proof || !project || project.client_id !== client.id || !project.shared || !body) return;
+  await db.from("proof_comments").insert({ owner_id: proof.owner_id, proof_id: proofId, from_client: true, author: client.contact_name || client.name, body });
+  revalidatePath(`/p/${key}`, "layout");
   revalidatePath("/app", "layout");
 }

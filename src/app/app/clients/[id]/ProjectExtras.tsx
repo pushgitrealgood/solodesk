@@ -1,78 +1,9 @@
-import { ProofView } from "@/components/ProofView";
 import { Timer } from "@/components/Timer";
 import { ActionButton, Submit } from "@/components/ui";
 import { Reveal } from "@/components/Reveal";
-import { ProofForm } from "@/components/Uploads";
 import { date, hm, money } from "@/lib/format";
-import { PROOF_STATUS } from "@/lib/proofs";
-import type { Project, Proof, TimeEntry } from "@/lib/types";
-import { addTime, deleteProof, deleteTime, invoiceTime } from "../../actions";
-
-/** Proofs for a project: the latest shown, older versions listed, and a form for the next version. */
-export function ProofsPanel({ project, proofs, userId, portalOn }: { project: Project; proofs: Proof[]; userId: string; portalOn: boolean }) {
-  const [latest, ...older] = [...proofs].sort((a, b) => b.version - a.version);
-  const fileHref = (p: Proof) => (p.file_path ? `/app/files?path=${encodeURIComponent(p.file_path)}` : null);
-  return (
-    <div className="space-y-2">
-      <p className="text-xs text-muted">
-        {!portalOn || !project.shared
-          ? "Turn on the client page (and share this project in Settings) so they can approve proofs there."
-          : "A Figma link, image or PDF. The client approves it or asks for changes on their page."}
-      </p>
-      {!latest && <p className="text-sm text-muted">No proofs yet.</p>}
-      {latest && (
-        <div className="space-y-2 rounded-md border border-line p-3">
-          <ProofLine proof={latest} />
-          <ProofView proof={latest} fileHref={fileHref(latest)} />
-        </div>
-      )}
-      {older.length > 0 && (
-        <ul className="space-y-1">
-          {older.map((p) => (
-            <li key={p.id}>
-              <ProofLine proof={p} href={p.url ?? fileHref(p)} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <Reveal label={latest ? `+ New version (v${latest.version + 1})` : "+ Send a proof for approval"} primary={!latest}>
-        <ProofForm projectId={project.id} userId={userId} />
-      </Reveal>
-    </div>
-  );
-}
-
-function ProofLine({ proof: p, href }: { proof: Proof; href?: string | null }) {
-  const s = PROOF_STATUS[p.status];
-  return (
-    <div className="group space-y-0.5 text-sm">
-      <p className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">v{p.version}</span>
-        {href ? (
-          <a href={href} target="_blank" rel="noreferrer" className="hover:text-brand">
-            {p.title || "Proof"} ↗
-          </a>
-        ) : (
-          <span>{p.title || "Proof"}</span>
-        )}
-        <span className={`pill ${s.tone}`}>{s.label}</span>
-        <span className="text-xs text-muted">{date(p.created_at)}</span>
-        <span className="ml-auto opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
-          <ActionButton action={deleteProof.bind(null, p.id)} confirmText={`Delete proof v${p.version}?`} className="btn-danger px-1.5 py-0 text-xs">
-            ✕
-          </ActionButton>
-        </span>
-      </p>
-      {p.note && <p className="text-muted">{p.note}</p>}
-      {p.responded_at && (
-        <p className={p.status === "approved" ? "text-good" : "text-bad"}>
-          {p.status === "approved" ? "Approved" : "Changes asked"} by {p.responded_by} on {date(p.responded_at)}
-          {p.client_comment && <span className="block whitespace-pre-wrap text-ink">“{p.client_comment}”</span>}
-        </p>
-      )}
-    </div>
-  );
-}
+import type { Project, TimeEntry } from "@/lib/types";
+import { addTime, deleteTime, invoiceTime } from "../../actions";
 
 /** Time on a project: timer, entries, add by hand, invoice the hours. */
 export function TimePanel({ project, entries }: { project: Project; entries: TimeEntry[] }) {

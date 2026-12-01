@@ -120,7 +120,7 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
               </div>
             )}
 
-            {latestProof(p.id) && <PortalProof portalKey={key} proof={latestProof(p.id)!} from={from} name={client.contact_name} />}
+            {latestProof(p.id) && <PortalProof portalKey={key} proof={latestProof(p.id)!} from={from} />}
 
             {ours.length > 0 && (
               <div>

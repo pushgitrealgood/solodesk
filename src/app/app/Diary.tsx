@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Reveal } from "@/components/Reveal";
 import { Section } from "@/components/Section";
 import { ActionButton, AutoCheck, Submit } from "@/components/ui";
 import { date, money0, relDays } from "@/lib/format";
@@ -127,25 +128,27 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
 
         {/* the list */}
         <div className="space-y-4 text-sm">
-          <form action={addReminder} className="space-y-1.5 rounded-md border border-dashed border-edge bg-paper p-3">
-            <input name="title" required className="input" placeholder="Remind me to… e.g. Chase Hartley about photos" aria-label="Reminder" />
-            <div className="flex gap-1.5">
-              <input name="due" type="date" className="input w-36" aria-label="When" />
-              <select name="client_id" className="input min-w-0 flex-1" aria-label="Client (optional)">
-                <option value="">No client</option>
-                {(clients ?? [])
-                  .filter((c) => c.status !== "past")
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
-              <Submit className="btn px-3" pendingText="…">
-                Add
-              </Submit>
-            </div>
-          </form>
+          <Reveal label="+ Add a reminder" primary>
+            <form action={addReminder} className="space-y-1.5">
+              <input name="title" required autoFocus className="input" placeholder="Remind me to… e.g. Chase Hartley about photos" aria-label="Reminder" />
+              <div className="flex gap-1.5">
+                <input name="due" type="date" className="input w-36" aria-label="When" />
+                <select name="client_id" className="input min-w-0 flex-1" aria-label="Client (optional)">
+                  <option value="">No client</option>
+                  {(clients ?? [])
+                    .filter((c) => c.status !== "past")
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
+                <Submit className="btn px-3" pendingText="…">
+                  Add
+                </Submit>
+              </div>
+            </form>
+          </Reveal>
           <Group title="Overdue" items={overdue} today={today} tone="text-bad" />
           <Group title="Next two weeks" items={upcoming} today={today} empty="Nothing in the next two weeks." />
           <Group title="No date" items={undated} today={today} />

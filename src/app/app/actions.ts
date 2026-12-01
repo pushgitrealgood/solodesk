@@ -772,3 +772,14 @@ export async function startTimerFrom(fd: FormData) {
   const id = uuid(str(fd, "project_id"));
   if (id) await startTimer(id);
 }
+
+/** Your reply on a proof (the client sees it on their proofs page). */
+export async function addProofComment(fd: FormData) {
+  const { supabase, userId } = await requireUser();
+  const proof_id = uuid(str(fd, "proof_id"));
+  const body = str(fd, "body").slice(0, 5000);
+  if (!proof_id || !body) return;
+  const { data: business } = await supabase.from("businesses").select("your_name, name").eq("owner_id", userId).maybeSingle();
+  check(await supabase.from("proof_comments").insert({ proof_id, body, from_client: false, author: business?.your_name || business?.name || "Me" }));
+  refresh();
+}

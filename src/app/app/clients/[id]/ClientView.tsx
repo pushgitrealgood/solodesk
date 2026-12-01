@@ -131,7 +131,7 @@ export async function ClientView({ id, section }: { id: string; section: string 
                         {ts.length ? `${ts.filter((t) => t.done).length}/${ts.length}` : "—"}
                         {theirs > 0 && <span className="text-warn"> · {theirs} from them</span>}
                       </td>
-                      <td className="hidden md:table-cell">{latest ? <span className={`pill ${PROOF_STATUS[latest.status].tone}`}>v{latest.version} {PROOF_STATUS[latest.status].label.toLowerCase()}</span> : <span className="text-muted">—</span>}</td>
+                      <td className="hidden md:table-cell">{latest ? <Link href={`/app/projects/${p.id}?tab=proofs`} className={`pill ${PROOF_STATUS[latest.status].tone} hover:underline`}>v{latest.version} {PROOF_STATUS[latest.status].label.toLowerCase()}</Link> : <span className="text-muted">—</span>}</td>
                       <td className="hidden text-muted md:table-cell">{timing ? <span className="font-medium text-go">● timing</span> : mins ? `${hm(mins)} h` : "—"}</td>
                       <td className={p.due && p.due < today && p.status !== "done" ? "font-medium text-bad" : "text-muted"}>{p.due ? date(p.due) : "—"}</td>
                       <td className="text-right">{p.quote != null ? money0(p.quote) : "—"}</td>
@@ -392,13 +392,12 @@ export async function ClientView({ id, section }: { id: string; section: string 
         </div>
       </header>
 
-      <nav className="flex gap-1 overflow-x-auto border-b border-line text-sm" aria-label={client.name}>
+      <nav className="tabs" aria-label={client.name}>
         {CLIENT_SECTIONS.map((d) => (
           <Link
             key={d.id}
             href={`/app/clients/${client.id}${CLIENT_SLUG[d.id] ? `/${CLIENT_SLUG[d.id]}` : ""}`}
             aria-current={d.id === current ? "page" : undefined}
-            className={`-mb-px shrink-0 border-b-2 px-3 py-2 ${d.id === current ? "border-brand font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
             {d.label}
           </Link>

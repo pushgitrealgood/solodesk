@@ -167,3 +167,12 @@ export const PROJECT_STATUS: Record<ProjectStatus, string> = {
 };
 
 export const CLIENT_STATUS: Record<ClientStatus, string> = { lead: "Lead", active: "Active", past: "Past" };
+
+export interface ProofComment {
+  id: string;
+  proof_id: string;
+  from_client: boolean;
+  author: string;
+  body: string;
+  created_at: string;
+}
