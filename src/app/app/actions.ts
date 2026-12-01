@@ -196,7 +196,7 @@ export async function addTask(fd: FormData) {
 export async function toggleTask(id: string, done: boolean) {
   const { supabase } = await requireUser();
   if (!uuid(id)) return;
-  check(await supabase.from("tasks").update({ done }).eq("id", id));
+  check(await supabase.from("tasks").update({ done, done_at: done ? new Date().toISOString() : null }).eq("id", id));
   refresh();
 }
 
@@ -239,7 +239,7 @@ export async function createInvoice(fd: FormData) {
   const due = new Date(issue.getTime() + terms * 86_400_000);
 
   let items: InvoiceItem[] = [];
-  if (project_id) {
+  if (project_id && fd.get("blank") !== "1") {
     const { data: project } = await supabase.from("projects").select("name, quote").eq("id", project_id).maybeSingle();
     if (project) items = [{ description: project.name, quantity: 1, unit_price: Number(project.quote ?? 0) }];
   }
@@ -598,7 +598,7 @@ export async function createQuote(fd: FormData) {
   const { count } = await supabase.from("quotes").select("id", { count: "exact", head: true });
   let title = str(fd, "title") || "Quote";
   let items: InvoiceItem[] = [];
-  if (project_id) {
+  if (project_id && fd.get("blank") !== "1") {
     const { data: p } = await supabase.from("projects").select("name, quote").eq("id", project_id).maybeSingle();
     if (p) {
       title = str(fd, "title") || p.name;
@@ -781,5 +781,39 @@ export async function addProofComment(fd: FormData) {
   if (!proof_id || !body) return;
   const { data: business } = await supabase.from("businesses").select("your_name, name").eq("owner_id", userId).maybeSingle();
   check(await supabase.from("proof_comments").insert({ proof_id, body, from_client: false, author: business?.your_name || business?.name || "Me" }));
+  refresh();
+}
+
+/** Edit a logged time entry (time, date, note). */
+export async function updateTime(fd: FormData) {
+  const { supabase } = await requireUser();
+  const id = uuid(str(fd, "id"));
+  if (!id) return;
+  const minutes = parseDuration(str(fd, "duration"));
+  if (minutes <= 0 || minutes > 24 * 60) throw new Error("Enter time like 1.5 or 1:30");
+  check(
+    await supabase
+      .from("time_entries")
+      .update({ minutes, date: optionalDate(fd, "date") ?? undefined, note: str(fd, "note").slice(0, 500) })
+      .eq("id", id)
+      .is("running_since", null),
+  );
+  refresh();
+}
+
+/** A note on the running timer (what you're working on). */
+export async function setRunningNote(id: string, note: string) {
+  const { supabase } = await requireUser();
+  if (!uuid(id)) return;
+  check(await supabase.from("time_entries").update({ note: note.trim().slice(0, 500) }).eq("id", id));
+  refresh();
+}
+
+/** The activity bell: everything up to now counts as seen. */
+export async function markActivitySeen() {
+  const { supabase, userId } = await requireUser();
+  const { data } = await supabase.from("businesses").select("prefs").eq("owner_id", userId).maybeSingle();
+  const prefs = { ...((data?.prefs as Record<string, unknown>) ?? {}), seen_at: new Date().toISOString() };
+  check(await supabase.from("businesses").upsert({ owner_id: userId, prefs }, { onConflict: "owner_id" }));
   refresh();
 }

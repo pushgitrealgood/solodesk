@@ -22,6 +22,8 @@ export interface SectionPrefs {
 export interface Prefs {
   overview?: SectionPrefs;
   client?: SectionPrefs;
+  /** The activity bell was last opened at (ISO). */
+  seen_at?: string;
 }
 
 export type ClientStatus = "lead" | "active" | "past";

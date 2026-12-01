@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ReceiptButton } from "@/components/Uploads";
-import { arrange, OVERVIEW_PATH, OVERVIEW_SECTIONS } from "@/lib/sections";
+import { arrange, MONEY_TABS, OVERVIEW_PATH, OVERVIEW_SECTIONS } from "@/lib/sections";
 import { Diary } from "./Diary";
 import { TimeSummary } from "./TimeSummary";
 import { InvoiceBadge } from "@/components/badges";
@@ -34,7 +34,7 @@ import { createInvoice, deleteTransaction, setTransactionCategory, setTransactio
 /** Everything that isn't about one client, on one page: the year's numbers, what's coming up, invoices, money in and out, and tax. */
 export async function OverviewView({ sp, section }: { sp: Record<string, string | string[] | undefined>; section: string }) {
   const { supabase, userId } = await requireUser();
-  const base = OVERVIEW_PATH[section] ?? "/app";
+  const base = MONEY_TABS.find((t) => t.id === section)?.path ?? OVERVIEW_PATH[section] ?? "/app";
   const current = currentTaxYear();
   const startYear = Number(sp.year) >= 2000 && Number(sp.year) <= current ? Number(sp.year) : current;
   const view = sp.show === "income" || sp.show === "expense" ? sp.show : "all";
@@ -367,18 +367,11 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
   const layout = arrange(OVERVIEW_SECTIONS, business?.prefs?.overview);
   const cardMeta: Record<string, string> = {
     diary: "Calendar, to-dos, reminders and what's due",
-    year: projected && f.income > 0 ? `Heading for ${money0(projectedProfit)} profit this year` : `${money0(f.profit)} profit so far`,
-    invoices: invoiceMeta,
+    money: `${invoiceMeta} · ${money0(est.total)} tax and NI${running ? " so far" : ""}`,
     time: "Timer and hours by project",
-    money: `${(txns ?? []).length} lines in ${year.label}`,
-    tax: `${money0(est.total)} tax and NI${running ? " so far" : ""}${nextDeadline ? ` · next payment ${date(nextDeadline.date)}` : ""}`,
   };
 
-  if (section !== "home") {
-    return (
-      <div className="space-y-4">
-        {["year", "invoices", "money", "tax"].includes(section) && (
-          <div className="flex justify-end">
+  const yearNav = (
             <nav className="seg" aria-label="Tax year">
               <Link href={href(startYear - 1)} aria-label="Previous tax year">
                 ←
@@ -392,12 +385,27 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
                 <span className="text-line">→</span>
               )}
             </nav>
-          </div>
-        )}
-        <SectionPage>{blocks[section]}</SectionPage>
+  );
+
+  if (MONEY_TABS.some((t) => t.id === section)) {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="h1 mr-auto">Money</h1>
+          {yearNav}
+        </div>
+        <nav className="tabs" aria-label="Money">
+          {MONEY_TABS.map((t) => (
+            <Link key={t.id} href={t.path} aria-current={t.id === section ? "page" : undefined}>
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+        <SectionPage hideTitle>{blocks[section]}</SectionPage>
       </div>
     );
   }
+  if (section !== "home") return <SectionPage>{blocks[section]}</SectionPage>;
 
   return (
     <div className="space-y-6">
@@ -436,6 +444,8 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
         <Stat label="Put aside for tax" value={money0(est.total)} note={f.bestProfit > 0 ? `${pct(est.effectiveRate)} of profit` : undefined} accent />
         <Stat label="Unpaid invoices" value={money0(owed)} note={overdue.length ? `${overdue.length} overdue` : undefined} bad={overdue.length > 0} />
       </div>
+
+      <SectionPage hideTitle>{blocks.year}</SectionPage>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {layout.shown.map((d) => (

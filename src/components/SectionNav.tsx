@@ -10,7 +10,7 @@ import type { SectionDef } from "@/lib/sections";
  * The overview pages in the sidebar: drag ⋮⋮ to reorder (mouse or touch), "hide" to take one off the menu and Home.
  * Order and hidden pages are saved to the account.
  */
-export function SectionNav({ scope, sections, hidden: initialHidden, paths }: { scope: "overview" | "client"; sections: SectionDef[]; hidden: string[]; paths: Record<string, string> }) {
+export function SectionNav({ scope, sections, hidden: initialHidden, paths, match }: { scope: "overview" | "client"; sections: SectionDef[]; hidden: string[]; paths: Record<string, string>; match: Record<string, string[]> }) {
   const [order, setOrder] = useState(sections.map((s) => s.id));
   const [hidden, setHidden] = useState(initialHidden);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -20,7 +20,7 @@ export function SectionNav({ scope, sections, hidden: initialHidden, paths }: { 
   const label = (id: string) => sections.find((s) => s.id === id)?.label ?? id;
   const shownIds = order.filter((id) => !hidden.includes(id));
   const path = usePathname();
-  const active = shownIds.find((id) => paths[id] && path.startsWith(paths[id])) ?? null;
+  const active = shownIds.find((id) => (match[id] ?? []).some((m) => path.startsWith(m))) ?? null;
 
   const save = (o: string[], h: string[]) => start(() => savePrefs(scope, o, h));
 

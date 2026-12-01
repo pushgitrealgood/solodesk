@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
 
 /** Sidebar + page. On phones the sidebar is a drawer behind a menu button, and closes when you pick something. */
-export function Shell({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
+export function Shell({ sidebar, bell, children }: { sidebar: ReactNode; bell?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="min-h-screen md:flex">
@@ -15,7 +15,8 @@ export function Shell({ sidebar, children }: { sidebar: ReactNode; children: Rea
           </svg>
         </button>
         <Logo href="/app" />
-        <button type="button" onClick={() => setOpen(true)} className="btn-quiet ml-auto py-1">
+        <span className="ml-auto">{bell}</span>
+        <button type="button" onClick={() => setOpen(true)} className="btn-quiet py-1">
           Clients
         </button>
       </div>

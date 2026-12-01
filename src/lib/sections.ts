@@ -2,13 +2,17 @@ import type { SectionPrefs } from "./types";
 
 export type SectionDef = { id: string; label: string };
 
+/** The sidebar's own pages (below Home). Money holds invoices, money in & out and tax as tabs; the month-by-month chart is on Home. */
 export const OVERVIEW_SECTIONS: SectionDef[] = [
   { id: "diary", label: "Diary" },
-  { id: "year", label: "Month by month" },
-  { id: "invoices", label: "Invoices" },
+  { id: "money", label: "Money" },
   { id: "time", label: "Time" },
-  { id: "money", label: "Money in & out" },
-  { id: "tax", label: "Tax" },
+];
+
+export const MONEY_TABS = [
+  { id: "invoices", label: "Invoices", path: "/app/invoices" },
+  { id: "money", label: "In & out", path: "/app/money" },
+  { id: "tax", label: "Tax", path: "/app/tax" },
 ];
 
 export const CLIENT_SECTIONS: SectionDef[] = [
@@ -30,14 +34,19 @@ export const CLIENT_SLUG: Record<string, string> = {
   "c-details": "details",
 };
 
-/** Overview section → its page. */
+/** Sidebar page → its link, and the paths that light it up. */
 export const OVERVIEW_PATH: Record<string, string> = {
   diary: "/app/diary",
-  year: "/app/months",
-  invoices: "/app/invoices",
+  money: "/app/invoices",
   time: "/app/time",
-  money: "/app/money",
+  // pages reached through Money's tabs (base for their own links)
+  invoices: "/app/invoices",
   tax: "/app/tax",
+};
+export const OVERVIEW_MATCH: Record<string, string[]> = {
+  diary: ["/app/diary"],
+  money: ["/app/invoices", "/app/money", "/app/tax", "/app/quotes"],
+  time: ["/app/time"],
 };
 
 /** The sections in the user's order (new sections go at the end), split into shown and hidden. */

@@ -59,7 +59,7 @@ export async function clientMessage(key: string, projectId: string, fd: FormData
 export async function clientToggleTask(key: string, projectId: string, taskId: string, done: boolean) {
   const access = await sharedProject(key, projectId);
   if (!access || !/^[0-9a-f-]{36}$/.test(taskId)) return;
-  await createAdminClient().from("tasks").update({ done }).eq("id", taskId).eq("project_id", projectId).eq("for_client", true);
+  await createAdminClient().from("tasks").update({ done, done_at: done ? new Date().toISOString() : null }).eq("id", taskId).eq("project_id", projectId).eq("for_client", true);
   revalidatePath(`/p/${key}`);
 }
 

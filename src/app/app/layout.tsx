@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AppNav, Icon, type NavClient } from "@/components/AppNav";
+import { Bell } from "@/components/Bell";
 import { Logo } from "@/components/Logo";
+import { loadActivity } from "@/lib/activity";
 import { Timer } from "@/components/Timer";
 import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
 import type { Business } from "@/lib/types";
@@ -17,6 +19,8 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     supabase.from("time_entries").select("project_id, minutes, running_since, projects(name, client_id)").not("running_since", "is", null).limit(1).maybeSingle(),
   ]);
   const overview = arrange(OVERVIEW_SECTIONS, business?.prefs?.overview);
+  const activity = await loadActivity(supabase);
+  const bell = <Bell items={activity.items} due={activity.due} seenAt={business?.prefs?.seen_at ?? null} />;
   const timing = running as { project_id: string; minutes: number; running_since: string; projects: { name: string; client_id: string | null } | null } | null;
   const nav: NavClient[] = (clients ?? []).map((c) => ({
     ...c,
@@ -24,10 +28,12 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
   }));
   return (
     <Shell
+      bell={bell}
       sidebar={
         <>
-          <div className="mb-4 px-2.5">
+          <div className="mb-4 flex items-center justify-between pr-9 pl-2.5 md:pr-0">
             <Logo href="/app" />
+            <span className="hidden md:block">{bell}</span>
           </div>
           {timing && (
             <div className="mb-3 space-y-1 rounded-md border border-go/30 bg-white p-2">

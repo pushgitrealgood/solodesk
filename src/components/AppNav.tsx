@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { OVERVIEW_PATH, type SectionDef } from "@/lib/sections";
+import { OVERVIEW_MATCH, OVERVIEW_PATH, type SectionDef } from "@/lib/sections";
 import { SectionNav } from "./SectionNav";
 
 const ICONS: Record<string, string> = {
@@ -54,7 +54,7 @@ export function AppNav({
           <Icon name="home" className={`size-4 ${path === "/app" ? "text-brand" : ""}`} /> Home
         </Link>
         <div className="pl-2">
-          <SectionNav scope="overview" sections={overview.sections} hidden={overview.hidden} paths={OVERVIEW_PATH} />
+          <SectionNav scope="overview" sections={overview.sections} hidden={overview.hidden} paths={OVERVIEW_PATH} match={OVERVIEW_MATCH} />
         </div>
       </div>
 

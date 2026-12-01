@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProjectBadge } from "@/components/badges";
+import { InvoiceMenu } from "@/components/InvoiceMenu";
 import { Reveal } from "@/components/Reveal";
 import { ActionButton, AutoCheck, AutoSelect, ConfirmSubmit, Submit } from "@/components/ui";
 import { date, hm, money, money0, relDays } from "@/lib/format";
@@ -8,7 +9,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { PROJECT_STATUS, type Client, type Invoice, type Message, type Project, type ProjectStatus, type Proof, type Task, type TimeEntry } from "@/lib/types";
 import { TimePanel } from "../../clients/[id]/ProjectExtras";
 import { ProjectProofs } from "./ProjectProofs";
-import { addTask, createInvoice, deleteProject, deleteTask, postMessage, setProjectStatus, toggleTask, updateProject } from "../../actions";
+import { addTask, deleteProject, deleteTask, postMessage, setProjectStatus, toggleTask, updateProject } from "../../actions";
 
 const ORDER: ProjectStatus[] = ["active", "quoted", "enquiry", "on_hold", "done"];
 const stageOptions = ORDER.map((s) => ({ value: s, label: PROJECT_STATUS[s] }));
@@ -76,13 +77,13 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <ProjectBadge status={p.status} />
           <div className="ml-auto flex flex-wrap gap-2">
             <AutoSelect label="Stage" value={p.status} options={stageOptions} onSave={setProjectStatus.bind(null, p.id)} className="input w-36 py-1" />
-            <form action={createInvoice}>
-              <input type="hidden" name="project_id" value={p.id} />
-              <input type="hidden" name="client_id" value={p.client_id ?? ""} />
-              <Submit className="btn-quiet py-1" pendingText="Creating…">
-                Invoice this project
-              </Submit>
-            </form>
+            <InvoiceMenu
+              projectId={p.id}
+              clientId={p.client_id}
+              price={p.quote != null ? Number(p.quote) : null}
+              openMinutes={(time ?? []).filter((e) => !e.invoice_id && !e.running_since).reduce((s, e) => s + e.minutes, 0)}
+              rate={p.hourly_rate != null ? Number(p.hourly_rate) : null}
+            />
           </div>
         </div>
         <div className="stats">
