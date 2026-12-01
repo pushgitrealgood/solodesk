@@ -1,197 +1,434 @@
 import Link from "next/link";
-import { ProjectBadge } from "@/components/badges";
+import { InvoiceBadge } from "@/components/badges";
+import { AddTransaction, ImportCsv } from "@/components/MoneyForms";
 import { MonthBars } from "@/components/MonthBars";
-import { date, money0, pct, relDays } from "@/lib/format";
+import { ActionButton, AutoSelect, Submit } from "@/components/ui";
+import { date, money, money0, pct, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
-import { currentTaxYear, estimateTax, isoDaysFromToday, taxYear, todayIso, yearFigures, yearProgress } from "@/lib/tax";
-import type { Business, Invoice, Project, Task, Transaction } from "@/lib/types";
+import {
+  categoryBox,
+  currentTaxYear,
+  estimateTax,
+  EXPENSE_CATEGORIES,
+  INCOME_CATEGORIES,
+  isoDaysFromToday,
+  RATES,
+  SA103S_BOXES,
+  STUDENT_LOAN_PLANS,
+  taxYear,
+  todayIso,
+  yearFigures,
+  yearProgress,
+} from "@/lib/tax";
+import type { Business, Invoice, Task, Transaction } from "@/lib/types";
+import { createInvoice, deleteTransaction, setTransactionCategory } from "./actions";
 
-export const metadata = { title: "Home" };
+export const metadata = { title: "Overview" };
 
-export default async function Dashboard() {
+/** Everything that isn't about one client, on one page: the year's numbers, what's coming up, invoices, money in and out, and tax. */
+export default async function Overview({ searchParams }: PageProps<"/app">) {
   const { supabase, userId } = await requireUser();
-  const startYear = currentTaxYear();
+  const sp = await searchParams;
+  const current = currentTaxYear();
+  const startYear = Number(sp.year) >= 2000 && Number(sp.year) <= current ? Number(sp.year) : current;
+  const view = sp.show === "income" || sp.show === "expense" ? sp.show : "all";
   const year = taxYear(startYear);
   const today = todayIso();
-  const soon = isoDaysFromToday(7);
 
-  const [{ data: business }, { data: txns }, { data: unpaid }, { data: projects }, { data: tasks }, { data: clients }] = await Promise.all([
+  const [{ data: business }, { data: txns }, { data: invoices }, { data: projects }, { data: tasks }, { data: clients }, { data: last12 }] = await Promise.all([
     supabase.from("businesses").select("*").eq("owner_id", userId).maybeSingle<Business>(),
-    supabase.from("transactions").select("kind, date, amount, category").gte("date", year.from).lte("date", year.to).returns<Transaction[]>(),
-    supabase.from("invoices").select("id, number, total, due_date, status, client_id").eq("status", "sent").order("due_date").returns<Invoice[]>(),
-    supabase.from("projects").select("*").in("status", ["enquiry", "quoted", "active"]).order("due", { nullsFirst: false }).returns<Project[]>(),
-    supabase.from("tasks").select("id, title, due, project_id, for_client").eq("done", false).eq("for_client", false).not("due", "is", null).lte("due", soon).order("due").limit(8).returns<Task[]>(),
-    supabase.from("clients").select("id, name"),
+    supabase.from("transactions").select("*").gte("date", year.from).lte("date", year.to).order("date", { ascending: false }).order("created_at", { ascending: false }).returns<Transaction[]>(),
+    supabase.from("invoices").select("*").or(`status.neq.paid,issue_date.gte.${year.from}`).order("issue_date", { ascending: false }).order("number", { ascending: false }).returns<Invoice[]>(),
+    supabase.from("projects").select("id, name, client_id"),
+    supabase.from("tasks").select("id, title, due, project_id").eq("done", false).eq("for_client", false).not("due", "is", null).lte("due", isoDaysFromToday(7)).order("due").limit(10).returns<Task[]>(),
+    supabase.from("clients").select("id, name, status").order("name"),
+    supabase.from("transactions").select("amount").eq("kind", "income").gte("date", isoDaysFromToday(-365)),
   ]);
 
-  const figures = yearFigures(startYear, txns ?? []);
-  const soFar = estimateTax(figures.bestProfit, business?.student_loan_plan ?? null);
+  const plan = business?.student_loan_plan ?? null;
+  const f = yearFigures(startYear, txns ?? []);
+  const est = estimateTax(f.bestProfit, plan);
   const progress = yearProgress(startYear);
-  const projectedProfit = progress > 0.08 ? figures.bestProfit / progress : figures.bestProfit;
-  const projected = estimateTax(projectedProfit, business?.student_loan_plan ?? null);
-  const owed = (unpaid ?? []).reduce((s, i) => s + Number(i.total), 0);
-  const overdue = (unpaid ?? []).filter((i) => i.due_date < today);
-  const clientName = (id: string | null) => clients?.find((c) => c.id === id)?.name ?? "";
-  const projectName = (id: string) => projects?.find((p) => p.id === id)?.name;
+  const running = progress < 1;
+  const projectedProfit = running && progress > 0.08 ? f.bestProfit / progress : null;
+  const projected = projectedProfit != null ? estimateTax(projectedProfit, plan) : null;
+  const qualifyingIncome = projectedProfit != null ? f.income / progress : f.income;
+  const rolling = (last12 ?? []).reduce((s, t) => s + Number(t.amount), 0);
 
-  const nextDeadlines = [
-    { date: year.poa1Due, label: `1st payment on account for ${year.label}, and last year's balance` },
+  const clientName = (id: string | null) => clients?.find((c) => c.id === id)?.name ?? "";
+  const project = (id: string) => projects?.find((p) => p.id === id);
+  const unpaid = (invoices ?? []).filter((i) => i.status === "sent");
+  const overdue = unpaid.filter((i) => i.due_date < today);
+  const owed = unpaid.reduce((s, i) => s + Number(i.total), 0);
+  const shown = (txns ?? []).filter((t) => view === "all" || t.kind === view);
+  const options = (kind: "income" | "expense") => (kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => ({ value: c.name, label: c.name }));
+  const href = (y: number, s = view) => `/app?year=${y}${s !== "all" ? `&show=${s}` : ""}`;
+  const deadlines = [
+    { date: year.poa1Due, label: `1st payment on account for ${year.label}, plus last year's balance` },
     { date: year.poa2Due, label: `2nd payment on account for ${year.label}` },
-    { date: year.filingDeadline, label: `File the ${year.label} return online and pay the balance` },
-  ].filter((d) => d.date >= today);
+    {
+      date: year.filingDeadline,
+      label: `File the ${year.label} return and pay the rest${est.paymentOnAccount > 0 ? `, plus about ${money0(est.paymentOnAccount)} on account for ${taxYear(startYear + 1).label}` : ""}`,
+    },
+  ];
+  const nextDeadline = deadlines.find((d) => d.date >= today);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {!business?.name && (
-        <div className="card flex flex-wrap items-center justify-between gap-3 border-brand/30 bg-brand-soft">
-          <div>
-            <p className="font-bold">Welcome to SoloDesk</p>
-            <p className="text-sm text-muted">Add your business name and payment details so your invoices are ready to send.</p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand/30 bg-brand-soft px-4 py-3">
+          <p>
+            <strong className="font-semibold">Welcome.</strong> Add your business name and payment details so invoices are ready to send.
+          </p>
           <Link href="/app/settings" className="btn">
-            Set up your business
+            Set up
           </Link>
         </div>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="h1">Tax year {year.label}</h1>
-        <p className="text-sm text-muted">
-          {date(year.from)} – {date(year.to)} · {pct(progress)} through
-        </p>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Money in" value={money0(figures.income)} />
-        <Stat label="Money out" value={money0(figures.expenses)} />
-        <Stat label="Profit so far" value={money0(figures.profit)} />
-        <Stat
-          label="Put aside for tax"
-          value={money0(soFar.total)}
-          note={figures.bestProfit > 0 ? `About ${pct(soFar.effectiveRate)} of profit so far` : "Nothing yet"}
-          tone="brand"
-        />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="card lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="h2">Month by month</h2>
-            <Link href="/app/money" className="link text-sm">
-              Add income or spending
+      {/* ───── the year ───── */}
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="h1 mr-auto">Overview</h1>
+          <nav className="seg" aria-label="Tax year">
+            <Link href={href(startYear - 1)} aria-label="Previous tax year">
+              ←
             </Link>
-          </div>
-          <MonthBars months={figures.byMonth} />
-          {figures.income > 0 && progress > 0.08 && progress < 1 && (
-            <p className="mt-4 rounded-xl bg-paper p-3 text-sm text-muted">
-              At this pace the year ends around <strong className="text-ink">{money0(projectedProfit)}</strong> profit and{" "}
-              <strong className="text-ink">{money0(projected.total)}</strong> tax and NI.{" "}
-              <Link href="/app/tax" className="link">
-                See the breakdown
+            <span aria-current="true">Tax year {year.label}</span>
+            {startYear < current ? (
+              <Link href={href(startYear + 1)} aria-label="Next tax year">
+                →
               </Link>
-            </p>
-          )}
-        </section>
+            ) : (
+              <span className="text-line">→</span>
+            )}
+          </nav>
+        </div>
 
-        <section className="card space-y-4">
+        <div className="stats">
+          <Stat label="Money in" value={money0(f.income)} />
+          <Stat label="Money out" value={money0(f.expenses)} />
+          <Stat label="Profit" value={money0(f.profit)} />
+          <Stat label="Put aside for tax" value={money0(est.total)} note={f.bestProfit > 0 ? `${pct(est.effectiveRate)} of profit` : undefined} accent />
+          <Stat label="Unpaid invoices" value={money0(owed)} note={overdue.length ? `${overdue.length} overdue` : undefined} bad={overdue.length > 0} />
+        </div>
+
+        <div className="grid gap-8 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <MonthBars months={f.byMonth} />
+            {projected && f.income > 0 && (
+              <p className="mt-3 text-sm text-muted">
+                At this pace the year ends around <strong className="font-semibold text-ink">{money0(projectedProfit)}</strong> profit and{" "}
+                <strong className="font-semibold text-ink">{money0(projected.total)}</strong> tax and NI.
+              </p>
+            )}
+          </div>
           <div>
-            <h2 className="h2">Waiting to be paid</h2>
-            <p className="mt-1 text-2xl font-bold">{money0(owed)}</p>
-            {overdue.length > 0 && <p className="text-sm font-semibold text-bad">{overdue.length} overdue</p>}
-          </div>
-          <ul className="divide-y divide-line text-sm">
-            {(unpaid ?? []).slice(0, 5).map((i) => (
-              <li key={i.id}>
-                <Link href={`/app/invoices/${i.id}`} className="flex justify-between gap-2 py-2 hover:text-brand">
-                  <span className="truncate">
-                    {i.number} · {clientName(i.client_id)}
-                  </span>
-                  <span className={i.due_date < today ? "font-semibold text-bad" : "text-muted"}>{money0(i.total)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {!unpaid?.length && <p className="text-sm text-muted">No invoices out right now.</p>}
-        </section>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="card lg:col-span-2">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="h2">Projects on the go</h2>
-            <Link href="/app/projects" className="link text-sm">
-              All projects
-            </Link>
-          </div>
-          {projects?.length ? (
-            <ul className="divide-y divide-line">
-              {projects.slice(0, 8).map((p) => (
-                <li key={p.id}>
-                  <Link href={`/app/projects/${p.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 hover:text-brand">
-                    <span className="font-semibold">{p.name}</span>
-                    <span className="text-sm text-muted">{clientName(p.client_id)}</span>
-                    <span className="ml-auto flex items-center gap-2 text-sm">
-                      {p.due && <span className={p.due < today ? "text-bad" : "text-muted"}>due {date(p.due)}</span>}
-                      <ProjectBadge status={p.status} />
+            <h2 className="h2 mb-2">Coming up</h2>
+            <ul className="divide-y divide-line border-y border-line text-sm">
+              {overdue.map((i) => (
+                <li key={i.id}>
+                  <Link href={`/app/invoices/${i.id}`} className="flex gap-2 py-2 hover:text-brand">
+                    <span className="truncate">
+                      {i.number} · {clientName(i.client_id)}
                     </span>
+                    <span className="ml-auto shrink-0 font-medium text-bad">overdue</span>
                   </Link>
                 </li>
               ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">
-              No projects yet.{" "}
-              <Link href="/app/projects" className="link">
-                Start one
-              </Link>
-            </p>
-          )}
-        </section>
-
-        <div className="space-y-6">
-          <section className="card">
-            <h2 className="h2 mb-3">Due this week</h2>
-            {tasks?.length ? (
-              <ul className="space-y-2 text-sm">
-                {tasks.map((t) => (
+              {(tasks ?? []).map((t) => {
+                const p = project(t.project_id);
+                return (
                   <li key={t.id}>
-                    <Link href={`/app/projects/${t.project_id}`} className="block hover:text-brand">
-                      <span className="font-medium">{t.title}</span>
-                      <span className={`block text-xs ${t.due! < today ? "text-bad" : "text-muted"}`}>
-                        {projectName(t.project_id)} · {relDays(t.due!)}
+                    <Link href={p?.client_id ? `/app/clients/${p.client_id}#p-${p.id}` : "/app"} className="flex gap-2 py-2 hover:text-brand">
+                      <span className="min-w-0">
+                        <span className="block truncate">{t.title}</span>
+                        <span className="block truncate text-xs text-muted">
+                          {clientName(p?.client_id ?? null)} · {p?.name}
+                        </span>
                       </span>
+                      <span className={`ml-auto shrink-0 ${t.due! < today ? "font-medium text-bad" : "text-muted"}`}>{relDays(t.due!)}</span>
                     </Link>
                   </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">Nothing due in the next 7 days.</p>
-            )}
-          </section>
+                );
+              })}
+              {nextDeadline && (
+                <li className="flex gap-2 py-2">
+                  <span className="min-w-0">
+                    <span className="block">Tax: {date(nextDeadline.date)}</span>
+                    <span className="block text-xs text-muted">{nextDeadline.label}</span>
+                  </span>
+                  <span className="ml-auto shrink-0 text-muted">{relDays(nextDeadline.date)}</span>
+                </li>
+              )}
+              {!overdue.length && !tasks?.length && !nextDeadline && <li className="py-2 text-muted">Nothing due this week.</li>}
+            </ul>
+          </div>
+        </div>
+      </section>
 
-          <section className="card">
-            <h2 className="h2 mb-3">Tax dates</h2>
-            <ul className="space-y-2 text-sm">
-              {nextDeadlines.map((d) => (
-                <li key={d.date}>
-                  <span className="font-semibold">{date(d.date)}</span> <span className="text-muted">({relDays(d.date)})</span>
+      {/* ───── invoices ───── */}
+      <section id="invoices" className="scroll-mt-6 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto text-base font-semibold">Invoices</h2>
+          <form action={createInvoice} className="flex gap-2">
+            <select name="client_id" className="input w-48" aria-label="Client" required>
+              <option value="">Choose a client…</option>
+              {(clients ?? [])
+                .filter((c) => c.status !== "past")
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </select>
+            <Submit className="btn shrink-0" pendingText="Creating…">
+              + New invoice
+            </Submit>
+          </form>
+        </div>
+        {invoices?.length ? (
+          <div className="overflow-x-auto">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Number</th>
+                  <th>Client</th>
+                  <th>Issued</th>
+                  <th>Due / paid</th>
+                  <th className="text-right">Amount</th>
+                  <th className="text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoices.map((i) => (
+                  <tr key={i.id}>
+                    <td className="font-medium">
+                      <Link href={`/app/invoices/${i.id}`} className="hover:text-brand">
+                        {i.number}
+                      </Link>
+                    </td>
+                    <td>
+                      {i.client_id ? (
+                        <Link href={`/app/clients/${i.client_id}`} className="hover:text-brand">
+                          {clientName(i.client_id)}
+                        </Link>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="text-muted">{date(i.issue_date)}</td>
+                    <td className="text-muted">{i.status === "paid" ? date(i.paid_date) : date(i.due_date)}</td>
+                    <td className="text-right">{money(i.total)}</td>
+                    <td className="text-right">
+                      <InvoiceBadge status={i.status} dueDate={i.due_date} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">No invoices yet. Make one here or from a client.</p>
+        )}
+      </section>
+
+      {/* ───── money in and out ───── */}
+      <section id="money" className="scroll-mt-6 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="mr-auto text-base font-semibold">Money in &amp; out</h2>
+          <nav className="seg" aria-label="Show">
+            {(["all", "income", "expense"] as const).map((s) => (
+              <Link key={s} href={`${href(startYear, s)}#money`} aria-current={view === s ? "page" : undefined}>
+                {{ all: "All", income: "In", expense: "Out" }[s]}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <AddTransaction clients={(clients ?? []).filter((c) => c.status !== "past")} />
+        {shown.length ? (
+          <div className="overflow-x-auto">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>What for</th>
+                  <th>Category</th>
+                  <th className="hidden sm:table-cell">Box</th>
+                  <th className="text-right">Amount</th>
+                  <th className="w-8" />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((t) => (
+                  <tr key={t.id} className="group">
+                    <td className="whitespace-nowrap text-muted">{date(t.date)}</td>
+                    <td className="max-w-64 truncate" title={t.description}>
+                      {t.description || <span className="text-muted">—</span>}
+                      {t.client_id && <span className="text-muted"> · {clientName(t.client_id)}</span>}
+                    </td>
+                    <td className="py-1.5">
+                      {t.invoice_id ? (
+                        <Link href={`/app/invoices/${t.invoice_id}`} className="text-muted hover:text-brand">
+                          {t.category} (invoice)
+                        </Link>
+                      ) : (
+                        <AutoSelect label="Category" value={t.category} options={options(t.kind)} onSave={setTransactionCategory.bind(null, t.id)} className="input w-48 py-1 text-xs" />
+                      )}
+                    </td>
+                    <td className="hidden text-xs text-muted sm:table-cell">{categoryBox(t.kind, t.category)}</td>
+                    <td className={`text-right font-medium whitespace-nowrap ${t.kind === "income" ? "text-good" : ""}`}>
+                      {t.kind === "income" ? "+" : "−"}
+                      {money(t.amount)}
+                    </td>
+                    <td className="py-1">
+                      {!t.invoice_id && (
+                        <span className="opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
+                          <ActionButton action={deleteTransaction.bind(null, t.id)} confirmText="Delete this line?">
+                            ✕
+                          </ActionButton>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={4}>{shown.length} lines</td>
+                  <td className="text-right whitespace-nowrap">{money(shown.reduce((s, t) => s + (t.kind === "income" ? 1 : -1) * Number(t.amount), 0))}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">Nothing in {year.label} yet.</p>
+        )}
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted hover:text-ink">Import a bank statement (CSV)</summary>
+          <div className="mt-2 space-y-2">
+            <p className="text-muted">Money in lands as Client work and money out as Other, so you can sort them above. Lines already here are skipped.</p>
+            <ImportCsv />
+          </div>
+        </details>
+      </section>
+
+      {/* ───── tax ───── */}
+      <section id="tax" className="scroll-mt-6 space-y-3">
+        <div>
+          <h2 className="text-base font-semibold">Tax · Self Assessment {year.label}</h2>
+          <p className="text-sm text-muted">
+            {running ? `So far, ${pct(progress)} through the year.` : "The whole year."} Figures for the self-employment (short) pages, SA103S. A guide to plan
+            with, not tax advice.
+          </p>
+        </div>
+        <div className="grid gap-8 lg:grid-cols-5">
+          <div className="overflow-x-auto lg:col-span-3">
+            <table className="tbl">
+              <tbody>
+                {[9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((b) => (
+                  <tr key={b} className={b === 9 || b === 20 ? "font-semibold" : ""}>
+                    <td className="w-16 font-normal whitespace-nowrap text-muted">Box {b}</td>
+                    <td>{SA103S_BOXES[b]}</td>
+                    <td className="text-right whitespace-nowrap">{f.boxes[b] ? money(f.boxes[b]) : <span className="text-muted">—</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td />
+                  <td>Net profit</td>
+                  <td className="text-right">{money(f.profit)}</td>
+                </tr>
+              </tfoot>
+            </table>
+            {f.tradingAllowanceBetter && (
+              <p className="mt-3 rounded-md bg-good-soft px-3 py-2 text-sm text-good">
+                Expenses are under £1,000, so the £1,000 trading allowance beats them: profit {money(f.bestProfit)}. Leave boxes 11–20 empty and claim the
+                allowance. The estimate uses it.
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-6 text-sm lg:col-span-2">
+            <div className="overflow-hidden rounded-md border border-line">
+              <Row label="Profit" value={money(est.profit)} />
+              <Row label="Tax-free allowance" value={money(est.personalAllowance)} />
+              <Row label="Income tax" value={money(est.incomeTax)} />
+              <Row label="Class 4 NI" value={money(est.class4)} />
+              {plan && <Row label={`Student loan (${STUDENT_LOAN_PLANS[plan].label})`} value={money(est.studentLoan)} />}
+              <div className="flex justify-between bg-brand-soft px-3 py-2.5 font-semibold">
+                <span>Tax and NI{running ? " so far" : ""}</span>
+                <span className="text-base">{money(est.total)}</span>
+              </div>
+            </div>
+            <ul className="space-y-2.5">
+              {deadlines.map((d) => (
+                <li key={d.date} className={d.date < today ? "opacity-45" : ""}>
+                  <span className="font-semibold">{date(d.date)}</span> <span className="text-muted">({d.date < today ? "passed" : relDays(d.date)})</span>
                   <span className="block text-muted">{d.label}</span>
                 </li>
               ))}
             </ul>
-          </section>
+          </div>
         </div>
-      </div>
+
+        <div className="grid gap-x-8 gap-y-4 border-t border-line pt-4 text-sm sm:grid-cols-3">
+          <div>
+            <p className="font-semibold">Making Tax Digital</p>
+            <p className="text-muted">
+              Income {running ? "heading for" : "was"} {money0(qualifyingIncome)}:{" "}
+              {qualifyingIncome > 50_000
+                ? "over £50,000, so quarterly updates apply now."
+                : qualifyingIncome > 30_000
+                  ? "over £30,000, so it applies from April 2027."
+                  : qualifyingIncome > 20_000
+                    ? "over £20,000, so it applies from April 2028."
+                    : "under £20,000, so it doesn't apply yet."}
+            </p>
+          </div>
+          <div>
+            <p className="font-semibold">VAT</p>
+            <p className="text-muted">
+              Last 12 months {money0(rolling)}, {pct(rolling / RATES.vatThreshold)} of the £{RATES.vatThreshold.toLocaleString("en-GB")} threshold.
+            </p>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
+              <div className={`h-full ${rolling > RATES.vatThreshold * 0.85 ? "bg-bad" : "bg-brand"}`} style={{ width: `${Math.min(100, (rolling / RATES.vatThreshold) * 100)}%` }} />
+            </div>
+          </div>
+          <div>
+            <p className="font-semibold">Your tax settings</p>
+            <p className="text-muted">
+              {plan ? `Student loan: ${STUDENT_LOAN_PLANS[plan].label}.` : "No student loan."}
+              {business?.scottish_taxpayer ? " Scottish taxpayer: Scottish bands differ, so income tax here is approximate." : ""}{" "}
+              <Link href="/app/settings" className="link">
+                Change
+              </Link>
+            </p>
+          </div>
+        </div>
+        <p className="text-xs text-muted">Rates: {RATES.label}, England, Wales and NI. Cash basis: income counts when paid to you, expenses when you pay.</p>
+      </section>
     </div>
   );
 }
 
-function Stat({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: "brand" }) {
+function Stat({ label, value, note, accent, bad }: { label: string; value: string; note?: string; accent?: boolean; bad?: boolean }) {
   return (
-    <div className={`card ${tone === "brand" ? "border-brand/30 bg-brand-soft" : ""}`}>
-      <p className="label">{label}</p>
-      <p className="text-2xl font-bold tracking-tight">{value}</p>
-      {note && <p className="mt-0.5 text-xs text-muted">{note}</p>}
+    <div className="stat">
+      <p className="stat-label">{label}</p>
+      <p className={`stat-value ${accent ? "text-brand" : ""}`}>{value}</p>
+      {note && <p className={`text-xs ${bad ? "font-medium text-bad" : "text-muted"}`}>{note}</p>}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between border-b border-line px-3 py-2">
+      <span className="text-muted">{label}</span>
+      <span>{value}</span>
     </div>
   );
 }

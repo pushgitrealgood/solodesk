@@ -24,7 +24,7 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
       <div className="flex min-h-screen items-center justify-center px-4">
         <div className="card w-full max-w-xs space-y-4 p-6 text-center">
           <p className="text-sm text-muted">{from}</p>
-          <h1 className="text-xl font-bold">{client.name}</h1>
+          <h1 className="text-xl font-semibold">{client.name}</h1>
           <p className="text-sm text-muted">Enter the PIN you were given to see your projects.</p>
           <PinForm portalKey={key} />
         </div>
@@ -70,14 +70,14 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
         return (
           <section key={p.id} className="card space-y-4">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-lg font-bold">{p.name}</h2>
+              <h2 className="text-lg font-semibold">{p.name}</h2>
               <ProjectBadge status={p.status} />
               {p.due && <span className="text-sm text-muted">due {date(p.due)}</span>}
             </div>
 
             {theirs.length > 0 && (
-              <div className="rounded-xl bg-warn-soft/60 p-4">
-                <p className="mb-2 text-sm font-bold">What {from} needs from you</p>
+              <div className="rounded-md bg-warn-soft/60 p-4">
+                <p className="mb-2 text-sm font-semibold">What {from} needs from you</p>
                 <ul className="space-y-2">
                   {theirs.map((t) => (
                     <li key={t.id} className="flex items-center gap-3 text-sm">
@@ -111,7 +111,7 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
             <div className="space-y-2">
               <p className="label">Messages</p>
               {thread.map((m) => (
-                <div key={m.id} className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${m.from_client ? "ml-auto bg-brand-soft" : "bg-paper"}`}>
+                <div key={m.id} className={`max-w-[85%] rounded-md px-4 py-2.5 text-sm ${m.from_client ? "ml-auto bg-brand-soft" : "bg-paper"}`}>
                   <p className="text-xs font-semibold text-muted">
                     {m.author} · {date(m.created_at)}
                   </p>
@@ -144,7 +144,7 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
             ))}
           </ul>
           {business?.payment_details && invoices!.some((i) => i.status === "sent") && (
-            <div className="mt-3 rounded-xl bg-paper p-3 text-sm">
+            <div className="mt-3 rounded-md bg-paper p-3 text-sm">
               <p className="label">How to pay</p>
               <p className="whitespace-pre-line">{business.payment_details}</p>
             </div>

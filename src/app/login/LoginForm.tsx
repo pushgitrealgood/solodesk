@@ -9,7 +9,7 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
   if (state?.sent) {
     return (
       <div className="space-y-2 text-center">
-        <p className="text-lg font-bold">Check your inbox</p>
+        <p className="text-lg font-semibold">Check your inbox</p>
         <p className="text-sm text-muted">
           We sent a sign-in link to <strong className="text-ink">{state.sent}</strong>. Open it on this device.
         </p>

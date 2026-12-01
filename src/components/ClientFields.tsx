@@ -1,8 +1,8 @@
 import type { Client } from "@/lib/types";
 
-export function ClientFields({ client }: { client?: Client }) {
+export function ClientFields({ client, compact }: { client?: Client; compact?: boolean }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className={`grid gap-3 ${compact ? "[&>*]:col-span-1" : "sm:grid-cols-2"}`}>
       <div className="sm:col-span-2">
         <label className="label" htmlFor="name">
           Client or business name

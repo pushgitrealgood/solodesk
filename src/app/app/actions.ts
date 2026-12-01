@@ -90,9 +90,13 @@ export async function updateClient(fd: FormData) {
 export async function deleteClient(fd: FormData) {
   const { supabase } = await requireUser();
   const id = uuid(str(fd, "id"));
-  if (id) check(await supabase.from("clients").delete().eq("id", id));
+  if (id) {
+    // projects live under their client, so they go with it; invoices and money stay for the books
+    check(await supabase.from("projects").delete().eq("client_id", id));
+    check(await supabase.from("clients").delete().eq("id", id));
+  }
   refresh();
-  redirect("/app/clients");
+  redirect("/app");
 }
 
 /** Sets the portal PIN (turns the portal on) or, with "off", turns it off. A new link signs everyone out too. */
@@ -139,9 +143,8 @@ export async function createProject(fd: FormData) {
   const { supabase } = await requireUser();
   const fields = projectFields(fd);
   if (!fields.name) throw new Error("Give the project a name");
-  const project = must(await supabase.from("projects").insert({ ...fields, shared: true }).select("id").single());
+  check(await supabase.from("projects").insert({ ...fields, shared: true }));
   refresh();
-  redirect(`/app/projects/${project.id}`);
 }
 
 export async function updateProject(fd: FormData) {
@@ -165,7 +168,6 @@ export async function deleteProject(fd: FormData) {
   const id = uuid(str(fd, "id"));
   if (id) check(await supabase.from("projects").delete().eq("id", id));
   refresh();
-  redirect("/app/projects");
 }
 
 // ───────── tasks ─────────
@@ -334,9 +336,10 @@ export async function setInvoiceStatus(fd: FormData) {
 export async function deleteInvoice(fd: FormData) {
   const { supabase } = await requireUser();
   const id = uuid(str(fd, "id"));
+  const { data } = id ? await supabase.from("invoices").select("client_id").eq("id", id).maybeSingle() : { data: null };
   if (id) check(await supabase.from("invoices").delete().eq("id", id));
   refresh();
-  redirect("/app/invoices");
+  redirect(data?.client_id ? `/app/clients/${data.client_id}` : "/app#invoices");
 }
 
 // ───────── income & expenses ─────────

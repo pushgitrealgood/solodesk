@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   const email = (claims?.claims?.email as string | undefined) ?? "";
 
   return (
-    <form action={saveBusiness} className="mx-auto max-w-2xl space-y-6">
+    <form action={saveBusiness} className="max-w-2xl space-y-6">
       <h1 className="h1">Settings</h1>
       <section className="card grid gap-3 sm:grid-cols-2">
         <h2 className="h2 sm:col-span-2">Your business</h2>

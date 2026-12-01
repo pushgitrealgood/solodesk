@@ -24,8 +24,8 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
   return (
     <div className="space-y-6">
       <div className="no-print flex flex-wrap items-center gap-3">
-        <Link href="/app/invoices" className="text-sm text-muted hover:text-ink">
-          ← Invoices
+        <Link href={client ? `/app/clients/${client.id}` : "/app#invoices"} className="text-sm text-muted hover:text-ink">
+          ← {client?.name ?? "Overview"}
         </Link>
         <h1 className="h1">Invoice {invoice.number}</h1>
         <InvoiceBadge status={invoice.status} dueDate={invoice.due_date} />
@@ -122,7 +122,7 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
         <article className="card space-y-8 p-8 print:border-0 print:p-0 lg:col-span-3">
           <header className="flex flex-wrap justify-between gap-6">
             <div>
-              <p className="text-2xl font-extrabold">{business?.name || "Your business"}</p>
+              <p className="text-2xl font-semibold">{business?.name || "Your business"}</p>
               <p className="text-sm whitespace-pre-line text-muted">
                 {[business?.your_name, business?.address, business?.email, business?.phone].filter(Boolean).join("\n")}
               </p>
@@ -169,13 +169,13 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
                 <td colSpan={3} className="py-3 text-right font-semibold">
                   Total due
                 </td>
-                <td className="py-3 text-right text-lg font-bold">{money(invoice.total)}</td>
+                <td className="py-3 text-right text-lg font-semibold">{money(invoice.total)}</td>
               </tr>
             </tfoot>
           </table>
           {invoice.notes && <p className="text-sm whitespace-pre-line">{invoice.notes}</p>}
           {business?.payment_details && (
-            <div className="rounded-xl bg-paper p-4 text-sm print:border print:border-line">
+            <div className="rounded-md bg-paper p-4 text-sm print:border print:border-line">
               <p className="label">How to pay</p>
               <p className="whitespace-pre-line">{business.payment_details}</p>
               <p className="mt-1 text-muted">Please use {invoice.number} as the reference.</p>
