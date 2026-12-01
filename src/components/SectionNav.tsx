@@ -1,43 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
 import { savePrefs } from "@/app/app/actions";
 import type { SectionDef } from "@/lib/sections";
 
-/** The section in view (for highlighting the sidebar link as the page scrolls). */
-function useActiveSection(ids: string[]) {
-  const [active, setActive] = useState<string | null>(null);
-  const key = ids.join(",");
-  useEffect(() => {
-    const els = key
-      .split(",")
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => !!el);
-    if (!els.length) return;
-    const visible = new Map<string, number>();
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) visible.set(e.target.id, e.boundingClientRect.top);
-          else visible.delete(e.target.id);
-        }
-        const top = [...visible.entries()].sort((a, b) => a[1] - b[1])[0];
-        if (top) setActive(top[0]);
-      },
-      { rootMargin: "-15% 0px -60% 0px" },
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [key]);
-  return active;
-}
-
 /**
- * A page's sections in the sidebar: click to jump, drag ⋮⋮ to reorder (mouse or touch), eye to hide.
- * Order and hidden sections are saved to the account, so the page follows.
+ * The overview pages in the sidebar: drag ⋮⋮ to reorder (mouse or touch), "hide" to take one off the menu and Home.
+ * Order and hidden pages are saved to the account.
  */
-export function SectionNav({ scope, sections, hidden: initialHidden, base = "", onPage }: { scope: "overview" | "client"; sections: SectionDef[]; hidden: string[]; base?: string; onPage: boolean }) {
+export function SectionNav({ scope, sections, hidden: initialHidden, paths }: { scope: "overview" | "client"; sections: SectionDef[]; hidden: string[]; paths: Record<string, string> }) {
   const [order, setOrder] = useState(sections.map((s) => s.id));
   const [hidden, setHidden] = useState(initialHidden);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -46,7 +19,8 @@ export function SectionNav({ scope, sections, hidden: initialHidden, base = "", 
   const list = useRef<HTMLUListElement>(null);
   const label = (id: string) => sections.find((s) => s.id === id)?.label ?? id;
   const shownIds = order.filter((id) => !hidden.includes(id));
-  const active = useActiveSection(onPage ? shownIds : []);
+  const path = usePathname();
+  const active = shownIds.find((id) => paths[id] && path.startsWith(paths[id])) ?? null;
 
   const save = (o: string[], h: string[]) => start(() => savePrefs(scope, o, h));
 
@@ -95,11 +69,10 @@ export function SectionNav({ scope, sections, hidden: initialHidden, base = "", 
               ⋮⋮
             </button>
             <Link
-              href={`${base}#${id}`}
-              className={`min-w-0 flex-1 truncate rounded py-1.5 pr-1 text-[15px] md:py-1 md:text-sm ${active === id ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}
+              href={paths[id]}
+              className={`min-w-0 flex-1 truncate rounded px-1.5 py-1.5 text-[15px] md:py-1 md:text-sm ${active === id ? "bg-white font-semibold text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-muted hover:text-ink"}`}
             >
-              {active === id && <span className="mr-1.5 inline-block size-1.5 -translate-y-px rounded-full bg-brand align-middle" />}
-              {label(id)}
+                            {label(id)}
             </Link>
             <button
               type="button"

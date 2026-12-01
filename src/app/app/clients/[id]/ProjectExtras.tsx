@@ -1,6 +1,7 @@
 import { ProofView } from "@/components/ProofView";
 import { Timer } from "@/components/Timer";
 import { ActionButton, Submit } from "@/components/ui";
+import { Reveal } from "@/components/Reveal";
 import { ProofForm } from "@/components/Uploads";
 import { date, hm, money } from "@/lib/format";
 import { PROOF_STATUS } from "@/lib/proofs";
@@ -13,9 +14,12 @@ export function ProofsPanel({ project, proofs, userId, portalOn }: { project: Pr
   const fileHref = (p: Proof) => (p.file_path ? `/app/files?path=${encodeURIComponent(p.file_path)}` : null);
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-semibold text-muted">
-        Proofs{!portalOn || !project.shared ? " · turn on the client page and share this project so they can approve" : " · the client approves on their page"}
-      </h3>
+      <p className="text-xs text-muted">
+        {!portalOn || !project.shared
+          ? "Turn on the client page (and share this project in Settings) so they can approve proofs there."
+          : "A Figma link, image or PDF. The client approves it or asks for changes on their page."}
+      </p>
+      {!latest && <p className="text-sm text-muted">No proofs yet.</p>}
       {latest && (
         <div className="space-y-2 rounded-md border border-line p-3">
           <ProofLine proof={latest} />
@@ -31,7 +35,9 @@ export function ProofsPanel({ project, proofs, userId, portalOn }: { project: Pr
           ))}
         </ul>
       )}
-      <ProofForm projectId={project.id} userId={userId} />
+      <Reveal label={latest ? `+ New version (v${latest.version + 1})` : "+ Send a proof for approval"} primary={!latest}>
+        <ProofForm projectId={project.id} userId={userId} />
+      </Reveal>
     </div>
   );
 }
@@ -77,22 +83,22 @@ export function TimePanel({ project, entries }: { project: Project; entries: Tim
   const rate = project.hourly_rate != null ? Number(project.hourly_rate) : null;
   const recent = [...entries].filter((e) => !e.running_since).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <h3 className="text-xs font-semibold text-muted">
-        Time · {hm(total)} h logged{rate != null ? ` · ${money(rate)}/h` : ""}
+        Logged {hm(total)} h logged{rate != null ? ` · ${money(rate)}/h` : ""}
         {project.quote != null && total > 0 ? ` · earning ${money(Number(project.quote) / (total / 60))}/h on the price` : ""}
       </h3>
       <div className="flex flex-wrap items-center gap-2">
         <Timer projectId={project.id} runningSince={running?.running_since ?? null} baseMinutes={running?.minutes ?? 0} />
-        <form action={addTime} className="flex flex-wrap gap-1.5">
-          <input type="hidden" name="project_id" value={project.id} />
-          <input name="duration" required className="input w-20 py-1" placeholder="1:30" aria-label="Time (hours, or h:mm)" />
-          <input name="date" type="date" className="input w-36 py-1 text-xs" aria-label="Date" />
-          <input name="note" className="input w-40 py-1" placeholder="What on" aria-label="What on" />
-          <Submit className="btn-quiet py-1" pendingText="…">
-            Log
-          </Submit>
-        </form>
+        <Reveal label="+ Log time">
+          <form action={addTime} className="flex flex-wrap gap-1.5">
+            <input type="hidden" name="project_id" value={project.id} />
+            <input name="duration" required autoFocus className="input w-20" placeholder="1:30" aria-label="Time (hours, or h:mm)" />
+            <input name="date" type="date" className="input w-40" aria-label="Date" />
+            <input name="note" className="input min-w-40 flex-1" placeholder="What on" aria-label="What on" />
+            <Submit pendingText="…">Log</Submit>
+          </form>
+        </Reveal>
         {openMinutes > 0 && (
           <form action={invoiceTime.bind(null, project.id)} className="ml-auto">
             <Submit className="btn-quiet py-1" pendingText="Creating…">
@@ -101,7 +107,7 @@ export function TimePanel({ project, entries }: { project: Project; entries: Tim
           </form>
         )}
       </div>
-      {rate == null && openMinutes > 0 && <p className="text-xs text-muted">Set an hourly rate under Edit project to price invoiced hours.</p>}
+      {rate == null && openMinutes > 0 && <p className="text-xs text-muted">Set an hourly rate in the project&apos;s Settings to price invoiced hours.</p>}
       {recent.length > 0 && (
         <ul className="text-sm">
           {recent.map((e) => (

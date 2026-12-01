@@ -144,8 +144,9 @@ export async function createProject(fd: FormData) {
   const { supabase } = await requireUser();
   const fields = projectFields(fd);
   if (!fields.name) throw new Error("Give the project a name");
-  check(await supabase.from("projects").insert({ ...fields, shared: true }));
+  const project = must(await supabase.from("projects").insert({ ...fields, shared: true }).select("id").single());
   refresh();
+  redirect(`/app/projects/${project.id}`);
 }
 
 export async function updateProject(fd: FormData) {
@@ -169,6 +170,8 @@ export async function deleteProject(fd: FormData) {
   const id = uuid(str(fd, "id"));
   if (id) check(await supabase.from("projects").delete().eq("id", id));
   refresh();
+  const clientId = uuid(str(fd, "client_id"));
+  redirect(clientId ? `/app/clients/${clientId}` : "/app");
 }
 
 // ───────── tasks ─────────
@@ -341,7 +344,7 @@ export async function deleteInvoice(fd: FormData) {
   const { data } = id ? await supabase.from("invoices").select("client_id").eq("id", id).maybeSingle() : { data: null };
   if (id) check(await supabase.from("invoices").delete().eq("id", id));
   refresh();
-  redirect(data?.client_id ? `/app/clients/${data.client_id}` : "/app#invoices");
+  redirect(data?.client_id ? `/app/clients/${data.client_id}` : "/app/invoices");
 }
 
 // ───────── income & expenses ─────────
@@ -660,7 +663,7 @@ export async function deleteQuote(fd: FormData) {
   if (!id) return;
   const { data } = await supabase.from("quotes").delete().eq("id", id).select("client_id").maybeSingle();
   refresh();
-  redirect(data?.client_id ? `/app/clients/${data.client_id}#c-quotes` : "/app");
+  redirect(data?.client_id ? `/app/clients/${data.client_id}/quotes` : "/app");
 }
 
 // ───────── time ─────────

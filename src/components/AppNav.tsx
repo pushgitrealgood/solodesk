@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import type { SectionDef } from "@/lib/sections";
+import { OVERVIEW_PATH, type SectionDef } from "@/lib/sections";
 import { SectionNav } from "./SectionNav";
 
 const ICONS: Record<string, string> = {
@@ -32,11 +32,9 @@ export type NavClient = { id: string; name: string; status: "lead" | "active" | 
 export function AppNav({
   clients,
   overview,
-  client,
 }: {
   clients: NavClient[];
   overview: { sections: SectionDef[]; hidden: string[] };
-  client: { sections: SectionDef[]; hidden: string[] };
 }) {
   const path = usePathname();
   const [q, setQ] = useState("");
@@ -53,10 +51,10 @@ export function AppNav({
     <nav className="flex min-h-0 flex-1 flex-col gap-4 text-sm">
       <div className="space-y-0.5">
         <Link href="/app" className={`${item} ${path === "/app" ? on : off}`}>
-          <Icon name="home" className={`size-4 ${path === "/app" ? "text-brand" : ""}`} /> Overview
+          <Icon name="home" className={`size-4 ${path === "/app" ? "text-brand" : ""}`} /> Home
         </Link>
         <div className="pl-2">
-          <SectionNav scope="overview" sections={overview.sections} hidden={overview.hidden} base="/app" onPage={path === "/app"} />
+          <SectionNav scope="overview" sections={overview.sections} hidden={overview.hidden} paths={OVERVIEW_PATH} />
         </div>
       </div>
 
@@ -82,18 +80,13 @@ export function AppNav({
               <div key={label}>
                 <p className="px-2.5 pt-1 pb-0.5 text-xs font-medium text-muted">{label}</p>
                 {list.map((c) => {
-                  const active = path === `/app/clients/${c.id}`;
+                  const active = path.startsWith(`/app/clients/${c.id}`);
                   return (
                     <div key={c.id}>
                       <Link href={`/app/clients/${c.id}`} className={`${item} md:py-1 ${active ? on : off}`}>
                         <span className="truncate">{c.name}</span>
                         {c.owed > 0 && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-warn" title="Has unpaid invoices" />}
                       </Link>
-                      {active && (
-                        <div className="mt-0.5 mb-1 pl-2">
-                          <SectionNav scope="client" sections={client.sections} hidden={client.hidden} onPage />
-                        </div>
-                      )}
                     </div>
                   );
                 })}

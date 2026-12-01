@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+
+/** Inside <SectionPage>, a Section renders as the page itself: a page heading, always open. */
+const PageMode = createContext<false | { hideTitle: boolean }>(false);
+export const SectionPage = ({ children, hideTitle = false }: { children: ReactNode; hideTitle?: boolean }) => (
+  <PageMode.Provider value={{ hideTitle }}>{children}</PageMode.Provider>
+);
 
 // open / closed is remembered per section in this browser (falls back to the default when storage is unavailable)
 const EVENT = "sd-section";
@@ -43,6 +49,7 @@ export function Section({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  const page = useContext(PageMode);
   const stored = useSyncExternalStore(subscribe, () => read(id), () => null);
   const open = stored == null ? defaultOpen : stored === "1";
 
@@ -55,6 +62,21 @@ export function Section({
     window.addEventListener("hashchange", check);
     return () => window.removeEventListener("hashchange", check);
   }, [id]);
+
+  if (page) {
+    return (
+      <section id={id} className="space-y-5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="mr-auto min-w-0">
+            {!page.hideTitle && <h1 className="h1">{title}</h1>}
+            {meta && <p className={page.hideTitle ? "font-medium" : "text-sm text-muted"}>{meta}</p>}
+          </div>
+          {actions}
+        </div>
+        <div className="space-y-4">{children}</div>
+      </section>
+    );
+  }
 
   return (
     <section id={id} className="scroll-mt-16 border-t border-line pt-4 md:scroll-mt-6">

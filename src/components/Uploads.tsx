@@ -24,7 +24,7 @@ export function ProofForm({ projectId, userId }: { projectId: string; userId: st
   return (
     <form
       ref={form}
-      className="space-y-2 rounded-md border border-dashed border-edge bg-paper p-3"
+      className="space-y-2"
       action={(fd) =>
         start(async () => {
           setError("");

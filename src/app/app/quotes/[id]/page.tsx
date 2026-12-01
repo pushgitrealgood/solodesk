@@ -27,7 +27,7 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
   return (
     <div className="space-y-6">
       <div className="no-print flex flex-wrap items-center gap-3">
-        <Link href={`/app/clients/${quote.client_id}#c-quotes`} className="text-sm text-muted hover:text-ink">
+        <Link href={`/app/clients/${quote.client_id}/quotes`} className="text-sm text-muted hover:text-ink">
           ← {client?.name ?? "Client"}
         </Link>
         <h1 className="h1">Quote {quote.number}</h1>
@@ -60,7 +60,7 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
         <p className="no-print text-sm text-good">
           Accepted by {quote.accepted_by} on {date(quote.responded_at)}.{" "}
           {quote.project_id && (
-            <Link href={`/app/clients/${quote.client_id}#p-${quote.project_id}`} className="link">
+            <Link href={`/app/projects/${quote.project_id}`} className="link">
               Go to the project
             </Link>
           )}

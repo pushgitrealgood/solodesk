@@ -24,7 +24,7 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
   return (
     <div className="space-y-6">
       <div className="no-print flex flex-wrap items-center gap-3">
-        <Link href={client ? `/app/clients/${client.id}` : "/app#invoices"} className="text-sm text-muted hover:text-ink">
+        <Link href={client ? `/app/clients/${client.id}` : "/app/invoices"} className="text-sm text-muted hover:text-ink">
           ← {client?.name ?? "Overview"}
         </Link>
         <h1 className="h1">Invoice {invoice.number}</h1>

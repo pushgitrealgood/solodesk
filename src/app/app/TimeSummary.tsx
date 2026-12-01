@@ -62,7 +62,7 @@ export async function TimeSummary() {
                 return (
                   <li key={id}>
                     <div className="flex justify-between gap-2">
-                      <Link href={p?.client_id ? `/app/clients/${p.client_id}#p-${id}` : "/app"} className="truncate hover:text-brand">
+                      <Link href={`/app/projects/${id}?tab=time`} className="truncate hover:text-brand">
                         {p?.name} <span className="text-muted">· {clientName(p?.client_id ?? null)}</span>
                       </Link>
                       <span className="tabular-nums">{hm(minutes)}</span>

@@ -20,6 +20,26 @@ export const CLIENT_SECTIONS: SectionDef[] = [
   { id: "c-details", label: "Details" },
 ];
 
+/** Client tab → URL segment under /app/clients/<id> (projects is the client's main page). */
+export const CLIENT_SLUG: Record<string, string> = {
+  "c-projects": "",
+  "c-quotes": "quotes",
+  "c-invoices": "invoices",
+  "c-money": "money",
+  "c-portal": "client-page",
+  "c-details": "details",
+};
+
+/** Overview section → its page. */
+export const OVERVIEW_PATH: Record<string, string> = {
+  diary: "/app/diary",
+  year: "/app/months",
+  invoices: "/app/invoices",
+  time: "/app/time",
+  money: "/app/money",
+  tax: "/app/tax",
+};
+
 /** The sections in the user's order (new sections go at the end), split into shown and hidden. */
 export function arrange(defs: SectionDef[], prefs: SectionPrefs | undefined) {
   const order = prefs?.order ?? [];

@@ -39,13 +39,13 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
     ...(tasks ?? []).map((t): Item => {
       const p = project(t.project_id);
       return t.project_id
-        ? { date: t.due, kind: "todo", title: t.title, sub: [clientName(p?.client_id ?? null), p?.name].filter(Boolean).join(" · "), href: clientHref(p?.client_id ?? null, `#p-${t.project_id}`), task: t }
+        ? { date: t.due, kind: "todo", title: t.title, sub: [clientName(p?.client_id ?? null), p?.name].filter(Boolean).join(" · "), href: `/app/projects/${t.project_id}`, task: t }
         : { date: t.due, kind: "reminder", title: t.title, sub: clientName(t.client_id), href: clientHref(t.client_id), task: t };
     }),
-    ...(projects ?? []).filter((p) => p.due).map((p): Item => ({ date: p.due, kind: "project", title: p.name, sub: clientName(p.client_id), href: clientHref(p.client_id, `#p-${p.id}`) })),
+    ...(projects ?? []).filter((p) => p.due).map((p): Item => ({ date: p.due, kind: "project", title: p.name, sub: clientName(p.client_id), href: `/app/projects/${p.id}` })),
     ...(invoices ?? []).map((i): Item => ({ date: i.due_date, kind: "invoice", title: `${i.number} · ${money0(i.total)}`, sub: clientName(i.client_id), href: `/app/invoices/${i.id}` })),
     ...(quotes ?? []).map((q): Item => ({ date: q.valid_until, kind: "quote", title: `${q.number} ${q.title}`, sub: clientName(q.client_id), href: `/app/quotes/${q.id}` })),
-    ...taxDates.map((d): Item => ({ date: d.date, kind: "tax", title: d.label, href: "/app#tax" })),
+    ...taxDates.map((d): Item => ({ date: d.date, kind: "tax", title: d.label, href: "/app/tax" })),
   ];
 
   const soon = isoDaysFromToday(14);
@@ -81,13 +81,13 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
           <div className="mb-2 flex items-center gap-2">
             <p className="mr-auto font-semibold">{monthLabel}</p>
             <nav className="seg" aria-label="Month">
-              <Link href={`/app?cal=${shift(-1)}#diary`} aria-label="Previous month">
+              <Link href={`/app/diary?cal=${shift(-1)}`} aria-label="Previous month">
                 ←
               </Link>
-              <Link href="/app#diary" aria-current={month ? undefined : "true"}>
+              <Link href="/app/diary" aria-current={month ? undefined : "true"}>
                 Today
               </Link>
-              <Link href={`/app?cal=${shift(1)}#diary`} aria-label="Next month">
+              <Link href={`/app/diary?cal=${shift(1)}`} aria-label="Next month">
                 →
               </Link>
             </nav>
