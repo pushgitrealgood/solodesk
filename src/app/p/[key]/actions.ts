@@ -8,13 +8,14 @@ export interface UnlockState {
   error?: string;
 }
 
-export async function unlock(key: string, _prev: UnlockState | null, fd: FormData): Promise<UnlockState> {
+export async function unlock(_prev: UnlockState | null, fd: FormData): Promise<UnlockState> {
+  const key = String(fd.get("key") ?? "");
   const client = await getPortalClient(key);
   if (!client) return { error: "This link isn't active." };
   const result = await tryPin(client, String(fd.get("pin") ?? "").trim());
+  revalidatePath(`/p/${key}`);
   if (result === "locked") return { error: "Too many wrong PINs. Try again later." };
   if (result === "wrong") return { error: "That PIN isn't right." };
-  revalidatePath(`/p/${key}`);
   return {};
 }
 

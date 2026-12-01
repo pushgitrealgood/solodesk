@@ -5,9 +5,10 @@ import { Submit } from "@/components/ui";
 import { unlock, type UnlockState } from "./actions";
 
 export function PinForm({ portalKey }: { portalKey: string }) {
-  const [state, action] = useActionState<UnlockState | null, FormData>(unlock.bind(null, portalKey), null);
+  const [state, action] = useActionState<UnlockState | null, FormData>(unlock, null);
   return (
     <form action={action} className="space-y-3">
+      <input type="hidden" name="key" value={portalKey} />
       <label className="label" htmlFor="pin">
         PIN
       </label>
