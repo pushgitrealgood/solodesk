@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChangeList } from "@/components/ChangeList";
+import { RichText } from "@/components/RichText";
 import { ProofView } from "@/components/ProofView";
 import { date } from "@/lib/format";
 import { PROOF_STATUS } from "@/lib/proofs";
@@ -125,7 +126,7 @@ export function ProofThread({
                     {e.kind === "changes" && changesFor(e.proofId).length > 0 ? (
                       <ChangeList items={changesFor(e.proofId)} editable={viewer === "designer"} />
                     ) : (
-                      e.body && <p className="whitespace-pre-wrap">{e.body}</p>
+                      e.body && <RichText text={e.body} />
                     )}
                   </div>
                 </li>

@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { resolveChange } from "@/app/app/actions";
 import type { ProofComment } from "@/lib/types";
+import { RichText } from "./RichText";
 
 /** The client's requested changes for a version, as a checklist: you tick them off, the client sees the ticks. */
 export function ChangeList({ items, editable }: { items: ProofComment[]; editable: boolean }) {
@@ -28,7 +29,9 @@ export function ChangeList({ items, editable }: { items: ProofComment[]; editabl
             ) : (
               <span className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded border text-[10px] ${i.resolved_at ? "border-good bg-good text-white" : "border-edge bg-white"}`}>{i.resolved_at ? "✓" : ""}</span>
             )}
-            <span className={i.resolved_at ? "text-muted line-through" : ""}>{i.body}</span>
+            <span className={i.resolved_at ? "text-muted line-through" : ""}>
+              <RichText text={i.body} />
+            </span>
           </li>
         ))}
       </ul>

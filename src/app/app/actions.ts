@@ -876,3 +876,14 @@ export async function togglePin(projectId: string) {
   check(await supabase.from("businesses").upsert({ owner_id: userId, prefs }, { onConflict: "owner_id" }));
   refresh();
 }
+
+/** Your logo (already uploaded to your folder in the public bucket), or null to remove it. */
+export async function setLogo(url: string | null) {
+  const { supabase, userId } = await requireUser();
+  const base = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/public/${userId}/`;
+  if (url && !url.startsWith(base)) return;
+  const { data } = await supabase.from("businesses").select("logo_url").eq("owner_id", userId).maybeSingle();
+  check(await supabase.from("businesses").upsert({ owner_id: userId, logo_url: url }, { onConflict: "owner_id" }));
+  if (data?.logo_url && data.logo_url !== url) await supabase.storage.from("public").remove([data.logo_url.slice(base.length - userId.length - 1)]);
+  refresh();
+}

@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { InvoiceBadge, ProjectBadge } from "@/components/badges";
+import { BusinessMark } from "@/components/BusinessMark";
 import { ReminderForm } from "@/components/DiaryCalendar";
 import { AddTransaction } from "@/components/MoneyForms";
 import { MonthBars } from "@/components/MonthBars";
 import { RangePicker } from "@/components/RangePicker";
+import { QuickInvoice } from "@/components/QuickInvoice";
 import { Reveal } from "@/components/Reveal";
 import { RunningNote } from "@/components/TimeRows";
 import { Timer } from "@/components/Timer";
@@ -48,6 +50,10 @@ export async function Home({ sp }: { sp: Record<string, string | string[] | unde
     supabase.from("proof_comments").select("proof_id").eq("is_change", true).is("resolved_at", null).returns<Pick<ProofComment, "proof_id">[]>(),
     supabase.from("time_entries").select("*").or(`date.gte.${monday},running_since.not.is.null`).returns<TimeEntry[]>(),
   ]);
+
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/London" }).format(new Date()));
+  const firstName = (business?.your_name || "").trim().split(/\s+/)[0];
+  const greeting = `${hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}${firstName ? `, ${firstName}` : ""}`;
 
   // ── the period's numbers
   const income = (txns ?? []).filter((t) => t.kind === "income").reduce((s, t) => s + Number(t.amount), 0);
@@ -100,9 +106,15 @@ export async function Home({ sp }: { sp: Record<string, string | string[] | unde
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto">
-          <h1 className="h1">Home</h1>
-          <p className="text-sm text-muted">{range.label}</p>
+        <div className="mr-auto flex items-center gap-3">
+          <BusinessMark url={business?.logo_url} name={business?.name || business?.your_name || "You"} size="md" />
+          <div>
+            <h1 className="h1">{greeting}</h1>
+            <p className="text-sm text-muted">
+              {business?.name ? `${business.name} · ` : ""}
+              {range.label}
+            </p>
+          </div>
         </div>
         <RangePicker value={range.key} from={range.from} to={range.to} />
       </div>
@@ -126,9 +138,9 @@ export async function Home({ sp }: { sp: Record<string, string | string[] | unde
         <Link href="/app/clients/new" className="btn-quiet py-1">
           + Client
         </Link>
-        <Link href="/app/invoices" className="btn-quiet py-1">
-          + Invoice
-        </Link>
+        <Reveal label="+ Invoice">
+          <QuickInvoice clients={(clients ?? []).filter((c) => c.status !== "past")} projects={live} />
+        </Reveal>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

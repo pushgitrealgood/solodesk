@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { AppNav, Icon } from "@/components/AppNav";
+import { AppNav } from "@/components/AppNav";
 import { Bell } from "@/components/Bell";
+import { BusinessMark } from "@/components/BusinessMark";
 import { Logo } from "@/components/Logo";
 import { loadActivity } from "@/lib/activity";
 import { Timer } from "@/components/Timer";
@@ -13,7 +14,7 @@ import { signOut } from "@/app/login/actions";
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const { supabase, userId } = await requireUser();
   const [{ data: business }, { data: running }] = await Promise.all([
-    supabase.from("businesses").select("name, prefs").eq("owner_id", userId).maybeSingle<Pick<Business, "name" | "prefs">>(),
+    supabase.from("businesses").select("name, prefs, logo_url").eq("owner_id", userId).maybeSingle<Pick<Business, "name" | "prefs" | "logo_url">>(),
     supabase.from("time_entries").select("project_id, minutes, running_since, projects(name, client_id)").not("running_since", "is", null).limit(1).maybeSingle(),
   ]);
   const overview = arrange(OVERVIEW_SECTIONS, business?.prefs?.overview);
@@ -50,7 +51,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
           <AppNav overview={{ sections: overview.all, hidden: [...overview.hiddenIds] }} pinned={pinned} />
           <div className="mt-3 border-t border-line pt-3">
             <Link href="/app/settings" className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted hover:bg-white/70 hover:text-ink md:py-1.5">
-              <Icon name="settings" />
+              <BusinessMark url={business?.logo_url} name={business?.name || "Your business"} />
               <span className="truncate">{business?.name || "Your business"}</span>
             </Link>
             <form action={signOut}>

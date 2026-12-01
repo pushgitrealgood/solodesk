@@ -11,6 +11,7 @@ export interface Business {
   payment_terms_days: number;
   student_loan_plan: "plan1" | "plan2" | "plan4" | "plan5" | "postgrad" | null;
   scottish_taxpayer: boolean;
+  logo_url: string | null;
   prefs: Prefs;
 }
 

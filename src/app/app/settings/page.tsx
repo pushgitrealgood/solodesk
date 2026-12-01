@@ -1,3 +1,4 @@
+import { LogoUpload } from "@/components/LogoUpload";
 import { Submit } from "@/components/ui";
 import { requireUser } from "@/lib/supabase/server";
 import { STUDENT_LOAN_PLANS } from "@/lib/tax";
@@ -20,6 +21,10 @@ export default async function SettingsPage() {
       <h1 className="h1">Settings</h1>
       <section className="card grid gap-3 sm:grid-cols-2">
         <h2 className="h2 sm:col-span-2">Your business</h2>
+        <div className="sm:col-span-2">
+          <span className="label">Logo</span>
+          <LogoUpload userId={userId} url={b?.logo_url ?? null} name={b?.name ?? ""} />
+        </div>
         <Field name="name" label="Business name" value={b?.name} placeholder="e.g. Becky Moss Design" />
         <Field name="your_name" label="Your name" value={b?.your_name} />
         <Field name="email" label="Email on invoices" value={b?.email || email} type="email" />

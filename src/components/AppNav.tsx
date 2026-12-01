@@ -27,19 +27,19 @@ export function AppNav({ overview, pinned = [] }: { overview: { sections: Sectio
       </Link>
       <SectionNav scope="overview" sections={overview.sections} hidden={overview.hidden} paths={OVERVIEW_PATH} match={OVERVIEW_MATCH} />
       {pinned.length > 0 && (
-        <div className="mt-4 min-h-0 overflow-y-auto">
+        <div className="mt-4">
           <p className="px-2.5 pb-1 text-xs font-medium text-muted">Pinned</p>
-          <ul className="space-y-px">
+          <ul>
             {pinned.map((p) => {
               const active = path.startsWith(`/app/projects/${p.id}`);
               return (
                 <li key={p.id} className="group relative">
-                  <Link href={`/app/projects/${p.id}`} className={`${item} pr-9 ${active ? on : off}`} title={`${p.name} · ${p.client}`}>
-                    <span className="size-1.5 shrink-0 rounded-full bg-brand" />
-                    <span className="min-w-0">
-                      <span className="block truncate">{p.name}</span>
-                      {p.client && <span className="block truncate text-xs font-normal text-muted">{p.client}</span>}
-                    </span>
+                  <Link
+                    href={`/app/projects/${p.id}`}
+                    title={p.client ? `${p.name} · ${p.client}` : p.name}
+                    className={`block truncate px-2.5 py-1 pr-7 text-[15px] md:text-sm ${active ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}
+                  >
+                    {p.name}
                   </Link>
                   <PinButton projectId={p.id} pinned compact />
                 </li>

@@ -1,7 +1,7 @@
 import { date, money } from "@/lib/format";
 import type { Business, Client, Invoice, InvoiceItem, Quote } from "@/lib/types";
 
-type Biz = Pick<Business, "name" | "your_name" | "address" | "email" | "phone" | "payment_details"> | null;
+type Biz = (Pick<Business, "name" | "your_name" | "address" | "email" | "phone" | "payment_details"> & { logo_url?: string | null }) | null;
 type Who = Pick<Client, "name" | "contact_name" | "address" | "email"> | null;
 
 /** The invoice itself, as printed: used by the editor and the client's page. Paid invoices carry a PAID stamp. */
@@ -107,6 +107,10 @@ function Paper({
     <article className="card space-y-8 p-6 sm:p-8 print:border-0 print:p-0">
       <header className="flex flex-wrap justify-between gap-6">
         <div>
+          {business?.logo_url && (
+            // eslint-disable-next-line @next/next/no-img-element -- the business's uploaded logo
+            <img src={business.logo_url} alt="" className="mb-3 max-h-14 max-w-48 object-contain" />
+          )}
           <p className="text-2xl font-semibold">{business?.name || "Your business"}</p>
           <p className="text-sm whitespace-pre-line text-muted">
             {[business?.your_name, business?.address, business?.email, business?.phone].filter(Boolean).join("\n")}

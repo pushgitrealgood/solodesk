@@ -20,7 +20,7 @@ export default async function PortalInvoice({ params }: PageProps<"/p/[key]/invo
   const db = createAdminClient();
   const [{ data: invoice }, { data: business }] = await Promise.all([
     db.from("invoices").select("*").eq("id", id).eq("client_id", client.id).neq("status", "draft").maybeSingle<Invoice>(),
-    db.from("businesses").select("name, your_name, address, email, phone, payment_details").eq("owner_id", client.owner_id).maybeSingle(),
+    db.from("businesses").select("name, your_name, address, email, phone, payment_details, logo_url").eq("owner_id", client.owner_id).maybeSingle(),
   ]);
   if (!invoice) notFound();
 

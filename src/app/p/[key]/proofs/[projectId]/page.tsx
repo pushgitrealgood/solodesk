@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ProofThread } from "@/components/ProofThread";
+import { RichTextarea } from "@/components/RichTextarea";
 import { date } from "@/lib/format";
 import { getPortalClient, isUnlocked } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -68,12 +69,10 @@ export default async function PortalProofs({ params, searchParams }: PageProps<"
         composer={
           latest && (
             <form action={clientProofComment.bind(null, key, latest.id)} className="space-y-2">
-              <textarea
+              <RichTextarea
                 name="comment"
-                rows={3}
-                className="input"
                 placeholder={latest.status === "waiting" ? "Your thoughts. Asking for changes? Put each change on its own line." : `Message ${designer} about v${latest.version}`}
-                aria-label="Message"
+                label="Message"
               />
               <input type="hidden" name="name" value={me} />
               {latest.status === "waiting" ? (

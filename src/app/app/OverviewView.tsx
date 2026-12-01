@@ -6,10 +6,11 @@ import { TimeSummary } from "./TimeSummary";
 import { InvoiceBadge } from "@/components/badges";
 import { AddTransaction, ImportCsv } from "@/components/MoneyForms";
 import { MonthBars } from "@/components/MonthBars";
+import { QuickInvoice } from "@/components/QuickInvoice";
 import { Section, SectionPage } from "@/components/Section";
 import { SortTable } from "@/components/SortTable";
 import { Reveal } from "@/components/Reveal";
-import { ActionButton, AutoSelect, Submit } from "@/components/ui";
+import { ActionButton, AutoSelect } from "@/components/ui";
 import { date, money, money0, pct, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import {
@@ -29,7 +30,7 @@ import {
 } from "@/lib/tax";
 import type { Business, Invoice, Transaction } from "@/lib/types";
 import { forOptions, forValue } from "@/lib/forOptions";
-import { createInvoice, deleteTransaction, setTransactionCategory, setTransactionFor } from "./actions";
+import { deleteTransaction, setTransactionCategory, setTransactionFor } from "./actions";
 
 
 /** Everything that isn't about one client, on one page: the year's numbers, what's coming up, invoices, money in and out, and tax. */
@@ -111,21 +112,10 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
           title="Invoices"
           meta={invoiceMeta}
           actions={
-            <form action={createInvoice} className="flex gap-2">
-              <select name="client_id" className="input w-48" aria-label="Client" required>
-                <option value="">Choose a client…</option>
-                {(clients ?? [])
-                  .filter((c) => c.status !== "past")
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
-              <Submit className="btn shrink-0" pendingText="Creating…">
-                + New invoice
-              </Submit>
-            </form>
+            <QuickInvoice
+              clients={(clients ?? []).filter((c) => c.status !== "past")}
+              projects={(projects ?? []).filter((p) => ["enquiry", "quoted", "active", "on_hold"].includes(p.status))}
+            />
           }
         >
           {invoices?.length ? (

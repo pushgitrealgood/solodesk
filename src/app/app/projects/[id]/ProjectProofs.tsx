@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ProofThread } from "@/components/ProofThread";
 import { Reveal } from "@/components/Reveal";
+import { RichTextarea } from "@/components/RichTextarea";
 import { ActionButton, Submit } from "@/components/ui";
 import { ProofForm } from "@/components/Uploads";
 import { date } from "@/lib/format";
@@ -78,7 +79,7 @@ export async function ProjectProofs({ project, v }: { project: Project; v?: stri
           latest && (
             <form action={addProofComment} className="space-y-2">
               <input type="hidden" name="proof_id" value={latest.id} />
-              <textarea name="body" required rows={3} className="input" placeholder={`Reply to ${who} about v${latest.version}`} aria-label="Reply" />
+              <RichTextarea name="body" required placeholder={`Reply to ${who} about v${latest.version}`} label="Reply" />
               <Submit pendingText="Sending…">Send reply</Submit>
             </form>
           )

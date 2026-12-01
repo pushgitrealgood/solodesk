@@ -7,6 +7,7 @@ import { date, money, relDays } from "@/lib/format";
 import { getPortalClient, isUnlocked } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/server";
 import { PortalProof } from "./PortalProof";
+import { BusinessMark } from "@/components/BusinessMark";
 import { QuoteDocument } from "@/components/InvoiceDocument";
 import type { Invoice, Project, Proof, Quote, Task } from "@/lib/types";
 import { clientToggleTask, lock, respondQuote } from "./actions";
@@ -21,7 +22,7 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
   const db = createAdminClient();
   const { data: business } = await db
     .from("businesses")
-    .select("name, your_name, address, email, phone, payment_details")
+    .select("name, your_name, address, email, phone, payment_details, logo_url")
     .eq("owner_id", client.owner_id)
     .maybeSingle();
   const from = business?.name || "your designer";
@@ -64,9 +65,12 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
       <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="text-sm text-muted">{from}</p>
-          <h1 className="h1">{client.name}</h1>
+        <div className="flex items-center gap-3">
+          {business?.logo_url && <BusinessMark url={business.logo_url} name={from} size="md" />}
+          <div>
+            <p className="text-sm text-muted">{from}</p>
+            <h1 className="h1">{client.name}</h1>
+          </div>
         </div>
         <form action={lock.bind(null, key)}>
           <button className="text-sm text-muted hover:text-ink">Lock</button>

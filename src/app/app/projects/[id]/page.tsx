@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ProjectBadge } from "@/components/badges";
+import { InvoiceBadge, ProjectBadge } from "@/components/badges";
+import { SortTable } from "@/components/SortTable";
 import { InvoiceMenu } from "@/components/InvoiceMenu";
 import { PinButton } from "@/components/PinButton";
 import { Reveal } from "@/components/Reveal";
@@ -18,6 +19,7 @@ const TABS = [
   { id: "todos", label: "To-dos" },
   { id: "proofs", label: "Approvals" },
   { id: "time", label: "Time" },
+  { id: "invoices", label: "Invoices" },
   { id: "settings", label: "Settings" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -55,6 +57,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     todos: `${mine.filter((t) => !t.done).length + theirs.filter((t) => !t.done).length}`,
     proofs: waiting ? `${waiting} waiting` : `${proofs?.length ?? 0}`,
     time: `${hm(minutes)} h`,
+    invoices: invoices?.length ? `${invoices.length}` : "",
     settings: "",
   };
 
@@ -154,6 +157,38 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
       {tab === "time" && <TimePanel project={p} entries={time ?? []} />}
 
+      {tab === "invoices" && (
+        <div className="max-w-3xl space-y-3">
+          {invoices?.length ? (
+            <SortTable
+              columns={[{ label: "Number" }, { label: "Issued" }, { label: "Due / paid" }, { label: "Amount", right: true }, { label: "Status", right: true }]}
+              initial={1}
+              rows={invoices.map((i) => ({
+                key: i.id,
+                sort: [i.number, i.issue_date, (i.status === "paid" ? i.paid_date : i.due_date) ?? "", Number(i.total), i.status],
+                cells: [
+                  <Link key="n" href={`/app/invoices/${i.id}`} className="font-medium hover:text-brand">
+                    {i.number}
+                  </Link>,
+                  <span key="i" className="text-muted">{date(i.issue_date)}</span>,
+                  <span key="d" className="text-muted">{i.status === "paid" ? date(i.paid_date) : date(i.due_date)}</span>,
+                  money(i.total),
+                  <InvoiceBadge key="s" status={i.status} dueDate={i.due_date} />,
+                ],
+              }))}
+            />
+          ) : (
+            <p className="text-sm text-muted">No invoices for this project yet. Use Create invoice at the top.</p>
+          )}
+          {(invoices?.length ?? 0) > 0 && (
+            <p className="text-sm text-muted">
+              Invoiced {money(invoiced)}
+              {p.quote != null && ` of ${money(p.quote)} agreed`} · paid {money((invoices ?? []).filter((i) => i.status === "paid").reduce((s, i) => s + Number(i.total), 0))}
+            </p>
+          )}
+        </div>
+      )}
+
       {tab === "settings" && (
         <div className="max-w-2xl space-y-8">
           <form action={updateProject} className="grid gap-3 sm:grid-cols-2">
@@ -187,16 +222,6 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <Submit>Save</Submit>
             </div>
           </form>
-          {(invoices?.length ?? 0) > 0 && (
-            <div className="text-sm">
-              <h2 className="h2 mb-1">Invoices</h2>
-              {invoices!.map((i) => (
-                <Link key={i.id} href={`/app/invoices/${i.id}`} className="link block">
-                  {i.number} · {money(i.total)} · {i.status}
-                </Link>
-              ))}
-            </div>
-          )}
           <form action={deleteProject} className="border-t border-line pt-4">
             <input type="hidden" name="id" value={p.id} />
             <input type="hidden" name="client_id" value={p.client_id ?? ""} />

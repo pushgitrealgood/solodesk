@@ -6,12 +6,12 @@ import { addReminder, deleteTask, toggleTask, updateTask } from "@/app/app/actio
 import { date } from "@/lib/format";
 import type { ForOption } from "@/lib/forOptions";
 
-export type DiaryKind = "todo" | "reminder" | "invoice" | "project" | "tax" | "quote";
+export type DiaryKind = "todo" | "reminder" | "invoice" | "paid" | "approval" | "project" | "tax" | "quote";
 /** `done`: a completed to-do or reminder, shown on the day it was ticked. */
 export type DiaryEntry = { date: string | null; kind: DiaryKind; title: string; sub?: string; href?: string; taskId?: string; done?: boolean };
 
-export const DOT: Record<DiaryKind, string> = { todo: "bg-ink", reminder: "bg-brand", invoice: "bg-warn", project: "bg-good", tax: "bg-bad", quote: "bg-muted" };
-export const KIND_LABEL: Record<DiaryKind, string> = { todo: "To-do", reminder: "Reminder", invoice: "Invoice due", project: "Project due", tax: "Tax", quote: "Quote expires" };
+export const DOT: Record<DiaryKind, string> = { todo: "bg-ink", reminder: "bg-brand", invoice: "bg-warn", paid: "bg-good", approval: "bg-[#7c5cff]", project: "bg-[#0e7490]", tax: "bg-bad", quote: "bg-muted" };
+export const KIND_LABEL: Record<DiaryKind, string> = { todo: "To-do", reminder: "Reminder", invoice: "Invoice due", paid: "Invoice paid", approval: "Approval", project: "Project due", tax: "Tax", quote: "Quote expires" };
 
 /** A reminder: what, when (today unless you change it) and optionally which client or project it's about. */
 export function ReminderForm({ options, defaultDate, onDone }: { options: ForOption[]; defaultDate: string; onDone?: () => void }) {
@@ -93,6 +93,17 @@ export function DiaryCalendar({ cells, entries, today, options }: { cells: (stri
           );
         })}
       </div>
+
+      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+        {(Object.keys(DOT) as DiaryKind[]).map((k) => (
+          <span key={k} className="flex items-center gap-1">
+            <span className={`size-1.5 rounded-full ${DOT[k]}`} /> {KIND_LABEL[k]}
+          </span>
+        ))}
+        <span className="flex items-center gap-1">
+          <span className="text-good">✓</span> Done
+        </span>
+      </p>
 
       {day && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-[12vh]" onClick={() => (setDay(null), setEditing(null))}>

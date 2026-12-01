@@ -56,7 +56,21 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
   // completed to-dos and reminders ticked this month (shown on the day they were done)
   const monthStart = `${y}-${String(m).padStart(2, "0")}-01`;
   const monthEnd = `${y}-${String(m).padStart(2, "0")}-${String(daysIn).padStart(2, "0")}T23:59:59Z`;
-  const { data: done } = await supabase.from("tasks").select("*").eq("done", true).eq("for_client", false).gte("done_at", monthStart).lte("done_at", monthEnd).returns<Task[]>();
+  const [{ data: done }, { data: paid }, { data: approvals }] = await Promise.all([
+    supabase.from("tasks").select("*").eq("done", true).eq("for_client", false).gte("done_at", monthStart).lte("done_at", monthEnd).returns<Task[]>(),
+    supabase.from("invoices").select("id, number, total, client_id, paid_date").eq("status", "paid").gte("paid_date", monthStart).lte("paid_date", monthEnd.slice(0, 10)),
+    supabase.from("proofs").select("project_id, version, title, status, created_at, responded_at, responded_by").or(`created_at.gte.${monthStart},responded_at.gte.${monthStart}`).lte("created_at", monthEnd),
+  ]);
+  const approvalEntries = (approvals ?? []).flatMap((a) => {
+    const p = project(a.project_id);
+    const sub = [clientName(p?.client_id ?? null), p?.name].filter(Boolean).join(" · ");
+    const href = `/app/projects/${a.project_id}?tab=proofs`;
+    const out: { date: string; kind: DiaryKind; title: string; sub: string; href: string }[] = [];
+    if (a.created_at >= monthStart) out.push({ date: a.created_at.slice(0, 10), kind: "approval", title: `v${a.version}${a.title ? ` ${a.title}` : ""} sent`, sub, href });
+    if (a.responded_at && a.responded_at >= monthStart && a.status !== "waiting")
+      out.push({ date: a.responded_at.slice(0, 10), kind: "approval", title: `v${a.version} ${a.status === "approved" ? "approved" : "changes asked"}${a.responded_by ? ` by ${a.responded_by}` : ""}`, sub, href });
+    return out;
+  });
   const cells = Array.from({ length: Math.ceil((lead + daysIn) / 7) * 7 }, (_, i) => {
     const d = i - lead + 1;
     return d >= 1 && d <= daysIn ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null;
@@ -96,6 +110,8 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
             options={forOpts}
             entries={[
               ...items.map((it) => ({ date: it.date, kind: it.kind, title: it.title, sub: it.sub, href: it.href, taskId: it.task?.id })),
+              ...(paid ?? []).map((i) => ({ date: i.paid_date!, kind: "paid" as DiaryKind, title: `${i.number} paid · ${money0(i.total)}`, sub: clientName(i.client_id), href: `/app/invoices/${i.id}` })),
+              ...approvalEntries,
               ...(done ?? []).map((t) => ({
                 date: (t.done_at ?? t.due ?? "").slice(0, 10),
                 kind: (t.project_id ? "todo" : "reminder") as DiaryKind,
