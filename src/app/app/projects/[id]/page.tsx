@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProjectBadge } from "@/components/badges";
 import { InvoiceMenu } from "@/components/InvoiceMenu";
+import { PinButton } from "@/components/PinButton";
 import { Reveal } from "@/components/Reveal";
 import { ActionButton, AutoCheck, AutoSelect, ConfirmSubmit, Submit } from "@/components/ui";
 import { date, hm, money, money0, relDays } from "@/lib/format";
@@ -43,6 +44,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     supabase.from("quotes").select("number, status, responded_at").eq("project_id", id).returns<Quote[]>(),
   ]);
   const today = new Date().toISOString().slice(0, 10);
+  const { data: biz } = await supabase.from("businesses").select("prefs").maybeSingle();
+  const pinned: string[] = (biz?.prefs as { pinned?: string[] } | null)?.pinned ?? [];
   const all = tasks ?? [];
   const mine = all.filter((t) => !t.for_client);
   const theirs = all.filter((t) => t.for_client);
@@ -76,6 +79,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <h1 className="h1">{p.name}</h1>
           <ProjectBadge status={p.status} />
           <div className="ml-auto flex flex-wrap gap-2">
+            <PinButton projectId={p.id} pinned={pinned.includes(p.id)} />
             <AutoSelect label="Stage" value={p.status} options={stageOptions} onSave={setProjectStatus.bind(null, p.id)} className="input w-36 py-1" />
             <InvoiceMenu
               projectId={p.id}

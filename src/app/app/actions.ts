@@ -879,3 +879,15 @@ export async function resolveChange(id: string, done: boolean) {
   check(await supabase.from("proof_comments").update({ resolved_at: done ? new Date().toISOString() : null }).eq("id", id).eq("is_change", true));
   refresh();
 }
+
+/** Pin a project to the sidebar, or unpin it. */
+export async function togglePin(projectId: string) {
+  const { supabase, userId } = await requireUser();
+  if (!uuid(projectId)) return;
+  const { data } = await supabase.from("businesses").select("prefs").eq("owner_id", userId).maybeSingle();
+  const prefs = { ...((data?.prefs as Record<string, unknown>) ?? {}) } as Record<string, unknown> & { pinned?: string[] };
+  const pinned = prefs.pinned ?? [];
+  prefs.pinned = pinned.includes(projectId) ? pinned.filter((p) => p !== projectId) : [...pinned, projectId].slice(-12);
+  check(await supabase.from("businesses").upsert({ owner_id: userId, prefs }, { onConflict: "owner_id" }));
+  refresh();
+}

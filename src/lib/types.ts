@@ -26,6 +26,8 @@ export interface Prefs {
   seen_at?: string;
   /** Activity before this was cleared from the bell (ISO). */
   cleared_at?: string;
+  /** Projects pinned to the sidebar, in order. */
+  pinned?: string[];
 }
 
 export type ClientStatus = "lead" | "active" | "past";

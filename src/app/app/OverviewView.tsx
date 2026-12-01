@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ReceiptButton } from "@/components/Uploads";
-import { arrange, MONEY_TABS, OVERVIEW_PATH, OVERVIEW_SECTIONS } from "@/lib/sections";
+import { MONEY_TABS, OVERVIEW_PATH } from "@/lib/sections";
 import { Diary } from "./Diary";
-import { ProjectsOverview } from "./ProjectsOverview";
 import { TimeSummary } from "./TimeSummary";
 import { InvoiceBadge } from "@/components/badges";
 import { AddTransaction, ImportCsv } from "@/components/MoneyForms";
@@ -350,12 +349,6 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
         </Section>
     ),
   };
-  const layout = arrange(OVERVIEW_SECTIONS, business?.prefs?.overview);
-  const cardMeta: Record<string, string> = {
-    diary: "Calendar, to-dos, reminders and what's due",
-    money: `${invoiceMeta} · ${money0(est.total)} tax and NI${running ? " so far" : ""}`,
-    time: "Timer and hours by project",
-  };
 
   const yearNav = (
             <nav className="seg" aria-label="Tax year">
@@ -391,76 +384,10 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
       </div>
     );
   }
-  if (section !== "home") return <SectionPage>{blocks[section]}</SectionPage>;
-
-  return (
-    <div className="space-y-6">
-      {!business?.name && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand/30 bg-brand-soft px-4 py-3">
-          <p>
-            <strong className="font-semibold">Welcome.</strong> Add your business name and payment details so invoices are ready to send.
-          </p>
-          <Link href="/app/settings" className="btn">
-            Set up
-          </Link>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="h1 mr-auto">Home</h1>
-          <nav className="seg" aria-label="Tax year">
-            <Link href={href(startYear - 1)} aria-label="Previous tax year">
-              ←
-            </Link>
-            <span aria-current="true">Tax year {year.label}</span>
-            {startYear < current ? (
-              <Link href={href(startYear + 1)} aria-label="Next tax year">
-                →
-              </Link>
-            ) : (
-              <span className="text-line">→</span>
-            )}
-          </nav>
-      </div>
-
-      <div className="stats">
-        <Stat label="Money in" value={money0(f.income)} />
-        <Stat label="Money out" value={money0(f.expenses)} />
-        <Stat label="Profit" value={money0(f.profit)} />
-        <Stat label="Put aside for tax" value={money0(est.total)} note={f.bestProfit > 0 ? `${pct(est.effectiveRate)} of profit` : undefined} accent />
-        <Stat label="Unpaid invoices" value={money0(owed)} note={overdue.length ? `${overdue.length} overdue` : undefined} bad={overdue.length > 0} />
-      </div>
-
-      <ProjectsOverview />
-
-      <SectionPage hideTitle>{blocks.year}</SectionPage>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {layout.shown.map((d) => (
-          <Link key={d.id} href={OVERVIEW_PATH[d.id]} className="group rounded-md border border-line p-4 transition hover:border-edge hover:bg-paper">
-            <p className="flex items-center justify-between font-semibold">
-              {d.label}
-              <span className="text-muted transition group-hover:translate-x-0.5 group-hover:text-ink">→</span>
-            </p>
-            <p className="mt-1 text-sm text-muted">{cardMeta[d.id]}</p>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
+  return <SectionPage>{blocks[section]}</SectionPage>;
 }
 
 const statusRank = (i: { status: string; due_date: string }, today: string) => (i.status === "sent" && i.due_date < today ? 0 : i.status === "sent" ? 1 : i.status === "draft" ? 2 : 3);
-
-function Stat({ label, value, note, accent, bad }: { label: string; value: string; note?: string; accent?: boolean; bad?: boolean }) {
-  return (
-    <div className="stat">
-      <p className="stat-label">{label}</p>
-      <p className={`stat-value ${accent ? "text-brand" : ""}`}>{value}</p>
-      {note && <p className={`text-xs ${bad ? "font-medium text-bad" : "text-muted"}`}>{note}</p>}
-    </div>
-  );
-}
 
 function Row({ label, value }: { label: string; value: string }) {
   return (

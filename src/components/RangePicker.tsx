@@ -1,0 +1,49 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { RANGE_LABELS, type RangeKey } from "@/lib/range";
+
+/** This month / last month / this quarter / last quarter / tax years / custom dates. */
+export function RangePicker({ value, from, to, base = "/app" }: { value: RangeKey; from: string; to: string; base?: string }) {
+  const router = useRouter();
+  const [custom, setCustom] = useState(value === "custom");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <select
+        aria-label="Period"
+        className="input w-44"
+        value={custom ? "custom" : value}
+        onChange={(e) => {
+          const v = e.target.value as RangeKey;
+          if (v === "custom") setCustom(true);
+          else {
+            setCustom(false);
+            router.push(v === "ty" ? base : `${base}?range=${v}`);
+          }
+        }}
+      >
+        {(Object.keys(RANGE_LABELS) as RangeKey[]).map((k) => (
+          <option key={k} value={k}>
+            {RANGE_LABELS[k]}
+          </option>
+        ))}
+      </select>
+      {custom && (
+        <form
+          className="flex flex-wrap items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            router.push(`${base}?range=custom&from=${fd.get("from")}&to=${fd.get("to")}`);
+          }}
+        >
+          <input name="from" type="date" required defaultValue={from} className="input w-40" aria-label="From" />
+          <span className="text-muted">to</span>
+          <input name="to" type="date" required defaultValue={to} className="input w-40" aria-label="To" />
+          <button className="btn-quiet">Show</button>
+        </form>
+      )}
+    </div>
+  );
+}
