@@ -7,7 +7,8 @@ import { date } from "@/lib/format";
 import type { ForOption } from "@/lib/forOptions";
 
 export type DiaryKind = "todo" | "reminder" | "invoice" | "project" | "tax" | "quote";
-export type DiaryEntry = { date: string | null; kind: DiaryKind; title: string; sub?: string; href?: string; taskId?: string };
+/** `done`: a completed to-do or reminder, shown on the day it was ticked. */
+export type DiaryEntry = { date: string | null; kind: DiaryKind; title: string; sub?: string; href?: string; taskId?: string; done?: boolean };
 
 export const DOT: Record<DiaryKind, string> = { todo: "bg-ink", reminder: "bg-brand", invoice: "bg-warn", project: "bg-good", tax: "bg-bad", quote: "bg-muted" };
 export const KIND_LABEL: Record<DiaryKind, string> = { todo: "To-do", reminder: "Reminder", invoice: "Invoice due", project: "Project due", tax: "Tax", quote: "Quote expires" };
@@ -79,9 +80,9 @@ export function DiaryCalendar({ cells, entries, today, options }: { cells: (stri
               <span className={`mb-0.5 block tabular-nums ${d === today ? "font-semibold text-brand" : "text-muted"}`}>{Number(d.slice(8))}</span>
               <span className="block space-y-0.5">
                 {list.slice(0, 3).map((it, j) => (
-                  <span key={j} className="flex items-center gap-1">
-                    <span className={`size-1.5 shrink-0 rounded-full ${DOT[it.kind]}`} />
-                    <span className="hidden truncate sm:inline">{it.title}</span>
+                  <span key={j} className={`flex items-center gap-1 ${it.done ? "text-muted" : ""}`}>
+                    {it.done ? <span className="shrink-0 text-[10px] leading-none text-good">✓</span> : <span className={`size-1.5 shrink-0 rounded-full ${DOT[it.kind]}`} />}
+                    <span className={`hidden truncate sm:inline ${it.done ? "line-through" : ""}`}>{it.title}</span>
                   </span>
                 ))}
                 {list.length > 3 && <span className="block text-muted">+{list.length - 3}</span>}
@@ -139,21 +140,27 @@ export function DiaryCalendar({ cells, entries, today, options }: { cells: (stri
                   ) : (
                     <li key={i} className="flex items-center gap-2 py-2">
                       {it.taskId ? (
-                        <input type="checkbox" className="size-4 accent-brand" aria-label={`Done: ${it.title}`} onChange={() => start(() => toggleTask(it.taskId!, true))} />
+                        <input
+                          type="checkbox"
+                          defaultChecked={it.done}
+                          className="size-4 accent-brand"
+                          aria-label={`${it.done ? "Not done" : "Done"}: ${it.title}`}
+                          onChange={(e) => start(() => toggleTask(it.taskId!, e.target.checked))}
+                        />
                       ) : (
                         <span className={`mx-0.5 size-2 shrink-0 rounded-full ${DOT[it.kind]}`} />
                       )}
                       <span className="min-w-0 flex-1">
                         {it.href ? (
-                          <Link href={it.href} className="block truncate hover:text-brand">
+                          <Link href={it.href} className={`block truncate hover:text-brand ${it.done ? "text-muted line-through" : ""}`}>
                             {it.title}
                           </Link>
                         ) : (
                           <span className="block truncate">{it.title}</span>
                         )}
-                        <span className="block truncate text-xs text-muted">{[KIND_LABEL[it.kind], it.sub].filter(Boolean).join(" · ")}</span>
+                        <span className="block truncate text-xs text-muted">{[it.done ? "Done" : KIND_LABEL[it.kind], it.sub].filter(Boolean).join(" · ")}</span>
                       </span>
-                      {it.taskId && (
+                      {it.taskId && !it.done && (
                         <button type="button" onClick={() => setEditing(it.taskId!)} className="text-xs text-muted hover:text-ink">
                           Edit
                         </button>

@@ -856,21 +856,6 @@ export async function clearActivity() {
   refresh();
 }
 
-/** Timeline drag: a to-do's new due date. */
-export async function setTaskDue(id: string, due: string) {
-  const { supabase } = await requireUser();
-  if (!uuid(id) || !isDate(due)) return;
-  check(await supabase.from("tasks").update({ due }).eq("id", id));
-  refresh();
-}
-
-/** Timeline drag: a project's new deadline. */
-export async function setProjectDue(id: string, due: string) {
-  const { supabase } = await requireUser();
-  if (!uuid(id) || !isDate(due)) return;
-  check(await supabase.from("projects").update({ due }).eq("id", id));
-  refresh();
-}
 
 /** Tick (or untick) one of the client's requested changes. */
 export async function resolveChange(id: string, done: boolean) {

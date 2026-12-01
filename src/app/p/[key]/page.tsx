@@ -7,8 +7,6 @@ import { date, money, relDays } from "@/lib/format";
 import { getPortalClient, isUnlocked } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/server";
 import { PortalProof } from "./PortalProof";
-import { ProjectTimeline } from "@/components/ProjectTimeline";
-import { projectEvents } from "@/lib/timeline";
 import { QuoteDocument } from "@/components/InvoiceDocument";
 import type { Invoice, Project, Proof, Quote, Task } from "@/lib/types";
 import { clientToggleTask, lock, respondQuote } from "./actions";
@@ -104,19 +102,6 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
               <ProjectBadge status={p.status} />
               {p.due && <span className="text-sm text-muted">due {date(p.due)}</span>}
             </div>
-
-            <ProjectTimeline
-              start={p.created_at.slice(0, 10)}
-              due={p.due}
-              today={today}
-              events={projectEvents({
-                tasks: (tasks ?? []).filter((t) => t.project_id === p.id),
-                proofs: (proofs ?? []).filter((x) => x.project_id === p.id),
-                invoices: (invoices ?? []).filter((i) => i.project_id === p.id),
-                quotes: (quotes ?? []).filter((q) => q.project_id === p.id),
-                forClient: true,
-              })}
-            />
 
             {theirs.length > 0 && (
               <div className="rounded-md bg-warn-soft/60 p-4">

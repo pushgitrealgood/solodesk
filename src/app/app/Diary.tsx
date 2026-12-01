@@ -53,6 +53,10 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
   const first = new Date(Date.UTC(y, m - 1, 1));
   const lead = (first.getUTCDay() + 6) % 7; // Monday first
   const daysIn = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  // completed to-dos and reminders ticked this month (shown on the day they were done)
+  const monthStart = `${y}-${String(m).padStart(2, "0")}-01`;
+  const monthEnd = `${y}-${String(m).padStart(2, "0")}-${String(daysIn).padStart(2, "0")}T23:59:59Z`;
+  const { data: done } = await supabase.from("tasks").select("*").eq("done", true).eq("for_client", false).gte("done_at", monthStart).lte("done_at", monthEnd).returns<Task[]>();
   const cells = Array.from({ length: Math.ceil((lead + daysIn) / 7) * 7 }, (_, i) => {
     const d = i - lead + 1;
     return d >= 1 && d <= daysIn ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null;
@@ -90,7 +94,18 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
             cells={cells}
             today={today}
             options={forOpts}
-            entries={items.map((it) => ({ date: it.date, kind: it.kind, title: it.title, sub: it.sub, href: it.href, taskId: it.task?.id }))}
+            entries={[
+              ...items.map((it) => ({ date: it.date, kind: it.kind, title: it.title, sub: it.sub, href: it.href, taskId: it.task?.id })),
+              ...(done ?? []).map((t) => ({
+                date: (t.done_at ?? t.due ?? "").slice(0, 10),
+                kind: (t.project_id ? "todo" : "reminder") as DiaryKind,
+                title: t.title,
+                sub: t.project_id ? [clientName(project(t.project_id)?.client_id ?? null), project(t.project_id)?.name].filter(Boolean).join(" · ") : clientName(t.client_id),
+                href: t.project_id ? `/app/projects/${t.project_id}` : undefined,
+                taskId: t.id,
+                done: true,
+              })),
+            ]}
           />
           <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
             {(Object.keys(DOT) as Kind[]).map((k) => (

@@ -16,7 +16,6 @@ import { requireUser } from "@/lib/supabase/server";
 import { currentTaxYear, estimateTax, isoDaysFromToday, taxYear, todayIso, yearFigures } from "@/lib/tax";
 import type { Business, Invoice, Project, Proof, ProofComment, Task, TimeEntry, Transaction } from "@/lib/types";
 import { startTimerFrom, toggleTask } from "./actions";
-import { ProjectsOverview } from "./ProjectsOverview";
 
 /** Home: the period's numbers, then widgets for what needs you now, then every project on a timeline. */
 export async function Home({ sp }: { sp: Record<string, string | string[] | undefined> }) {
@@ -275,8 +274,6 @@ export async function Home({ sp }: { sp: Record<string, string | string[] | unde
         </Widget>
 
       </div>
-
-      <ProjectsOverview />
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold">Money in and out</h2>
