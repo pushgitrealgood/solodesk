@@ -95,6 +95,7 @@ export interface Transaction {
   category: string;
   description: string;
   client_id: string | null;
+  project_id: string | null;
   invoice_id: string | null;
 }
 

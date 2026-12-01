@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoiceBadge, ProjectBadge } from "@/components/badges";
 import { AutoCheck, Submit } from "@/components/ui";
@@ -135,11 +136,14 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
           <h2 className="h2 mb-2">Invoices</h2>
           <ul className="divide-y divide-line text-sm">
             {invoices!.map((i) => (
-              <li key={i.id} className="flex items-center gap-3 py-2">
-                <span className="font-semibold">{i.number}</span>
-                <span className="text-muted">{i.status === "paid" ? `paid ${date(i.paid_date)}` : `due ${date(i.due_date)}`}</span>
-                <span className="ml-auto">{money(i.total)}</span>
-                <InvoiceBadge status={i.status} dueDate={i.due_date} />
+              <li key={i.id}>
+                <Link href={`/p/${key}/invoices/${i.id}`} className="flex items-center gap-3 py-2.5 hover:text-brand">
+                  <span className="font-semibold">{i.number}</span>
+                  <span className="text-muted">{i.status === "paid" ? `paid ${date(i.paid_date)}` : `due ${date(i.due_date)}`}</span>
+                  <span className="ml-auto">{money(i.total)}</span>
+                  <InvoiceBadge status={i.status} dueDate={i.due_date} />
+                  <span className="text-muted" aria-hidden>›</span>
+                </Link>
               </li>
             ))}
           </ul>

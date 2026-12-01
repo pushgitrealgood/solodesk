@@ -7,7 +7,9 @@ import { date, money, money0, relDays } from "@/lib/format";
 import { isLocked } from "@/lib/portal";
 import { siteUrl } from "@/lib/site";
 import { requireUser } from "@/lib/supabase/server";
-import { PROJECT_STATUS, type Client, type Invoice, type Message, type Project, type ProjectStatus, type Task } from "@/lib/types";
+import { forOptions, forValue } from "@/lib/forOptions";
+import { PROJECT_STATUS, type Client, type Invoice, type Message, type Project, type ProjectStatus, type Task, type Transaction } from "@/lib/types";
+import { AddTransaction } from "@/components/MoneyForms";
 import {
   addTask,
   createInvoice,
@@ -18,6 +20,7 @@ import {
   postMessage,
   setPortalPin,
   setProjectStatus,
+  setTransactionFor,
   toggleTask,
   updateClient,
   updateProject,
@@ -34,17 +37,21 @@ export default async function ClientPage({ params }: PageProps<"/app/clients/[id
   if (!client) notFound();
   const { data: projects } = await supabase.from("projects").select("*").eq("client_id", id).returns<Project[]>();
   const projectIds = (projects ?? []).map((p) => p.id);
-  const [{ data: tasks }, { data: messages }, { data: invoices }, { data: income }] = await Promise.all([
+  const [{ data: tasks }, { data: messages }, { data: invoices }, { data: txns }] = await Promise.all([
     supabase.from("tasks").select("*").in("project_id", projectIds).order("done").order("position").returns<Task[]>(),
     supabase.from("messages").select("*").in("project_id", projectIds).order("created_at").returns<Message[]>(),
     supabase.from("invoices").select("*").eq("client_id", id).order("issue_date", { ascending: false }).returns<Invoice[]>(),
-    supabase.from("transactions").select("amount").eq("client_id", id).eq("kind", "income"),
+    supabase.from("transactions").select("*").eq("client_id", id).order("date", { ascending: false }).returns<Transaction[]>(),
   ]);
   const today = new Date().toISOString().slice(0, 10);
-  const lifetime = (income ?? []).reduce((s, t) => s + Number(t.amount), 0);
+  const sum = (kind: "income" | "expense", projectId?: string) =>
+    (txns ?? []).filter((t) => t.kind === kind && (projectId === undefined || t.project_id === projectId)).reduce((s, t) => s + Number(t.amount), 0);
+  const lifetime = sum("income");
+  const costs = sum("expense");
   const owed = (invoices ?? []).filter((i) => i.status === "sent").reduce((s, i) => s + Number(i.total), 0);
   const sorted = [...(projects ?? [])].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (a.due ?? "9").localeCompare(b.due ?? "9"));
   const openCount = sorted.filter((p) => ["enquiry", "quoted", "active"].includes(p.status)).length;
+  const forOpts = forOptions([client], sorted);
   const portalUrl = `${await siteUrl()}/p/${client.portal_key}`;
 
   return (
@@ -76,6 +83,7 @@ export default async function ClientPage({ params }: PageProps<"/app/clients/[id
         <div className="stats">
           <Stat label="Paid you" value={money0(lifetime)} />
           <Stat label="Unpaid" value={money0(owed)} tone={owed > 0 ? "text-warn" : ""} />
+          <Stat label="Costs" value={money0(costs)} />
           <Stat label="Open projects" value={String(openCount)} />
           <Stat label="Client page" value={client.pin_hash ? "On" : "Off"} tone={client.pin_hash ? "text-good" : "text-muted"} />
         </div>
@@ -109,6 +117,7 @@ export default async function ClientPage({ params }: PageProps<"/app/clients/[id
                     client={client}
                     tasks={(tasks ?? []).filter((t) => t.project_id === p.id)}
                     messages={(messages ?? []).filter((m) => m.project_id === p.id)}
+                    costs={sum("expense", p.id)}
                     today={today}
                   />
                 ))}
@@ -152,6 +161,55 @@ export default async function ClientPage({ params }: PageProps<"/app/clients/[id
               </table>
             ) : (
               <p className="text-sm text-muted">No invoices yet.</p>
+            )}
+          </section>
+
+          {/* ───── money ───── */}
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold">Money in &amp; out</h2>
+            <AddTransaction options={forOpts.filter((o) => o.value)} defaultFor={`c:${client.id}`} />
+            {txns?.length ? (
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>What for</th>
+                    <th className="hidden sm:table-cell">Project</th>
+                    <th className="text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {txns.map((t) => (
+                    <tr key={t.id}>
+                      <td className="whitespace-nowrap text-muted">{date(t.date)}</td>
+                      <td>
+                        {t.description || t.category}
+                        <span className="text-muted"> · {t.category}</span>
+                      </td>
+                      <td className="hidden py-1.5 sm:table-cell">
+                        {t.invoice_id ? (
+                          <span className="text-muted">{sorted.find((p) => p.id === t.project_id)?.name ?? "—"}</span>
+                        ) : (
+                          <AutoSelect label="Project" value={forValue(t)} options={forOpts} onSave={setTransactionFor.bind(null, t.id)} className="input w-44 py-1 text-xs" />
+                        )}
+                      </td>
+                      <td className={`text-right font-medium whitespace-nowrap ${t.kind === "income" ? "text-good" : ""}`}>
+                        {t.kind === "income" ? "+" : "−"}
+                        {money(t.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={2}>Profit from {client.name}</td>
+                    <td className="hidden sm:table-cell" />
+                    <td className="text-right whitespace-nowrap">{money(lifetime - costs)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            ) : (
+              <p className="text-sm text-muted">Nothing yet. Paid invoices land here, and you can log costs for this client or one of their projects.</p>
             )}
           </section>
         </div>
@@ -231,7 +289,7 @@ function Stat({ label, value, tone = "" }: { label: string; value: string; tone?
 }
 
 /** A project as an expandable row: open ones start open. */
-function ProjectBlock({ project: p, client, tasks, messages, today }: { project: Project; client: Client; tasks: Task[]; messages: Message[]; today: string }) {
+function ProjectBlock({ project: p, client, tasks, messages, costs, today }: { project: Project; client: Client; tasks: Task[]; messages: Message[]; costs: number; today: string }) {
   const mine = tasks.filter((t) => !t.for_client);
   const theirs = tasks.filter((t) => t.for_client);
   const done = tasks.filter((t) => t.done).length;
@@ -251,6 +309,7 @@ function ProjectBlock({ project: p, client, tasks, messages, today }: { project:
             </span>
           )}
           {p.due && <span className={overdue ? "font-medium text-bad" : ""}>due {date(p.due)}</span>}
+          {costs > 0 && <span title="Money out logged against this project">costs {money0(costs)}</span>}
           {p.quote != null && <span className="text-ink">{money0(p.quote)}</span>}
         </span>
       </summary>
@@ -260,10 +319,13 @@ function ProjectBlock({ project: p, client, tasks, messages, today }: { project:
           <div>
             <h3 className="mb-1 text-xs font-semibold text-muted">Your to-dos</h3>
             <TaskList tasks={mine} today={today} empty="Nothing on your list." />
-            <form action={addTask} className="mt-1.5 flex gap-1.5">
+            <form action={addTask} className="mt-1.5 flex flex-wrap gap-1.5">
               <input type="hidden" name="project_id" value={p.id} />
-              <input name="title" required className="input py-1" placeholder="Add a to-do" aria-label="New to-do" />
+              <input name="title" required className="input min-w-40 flex-1 basis-full py-1 sm:basis-auto" placeholder="Add a to-do" aria-label="New to-do" />
               <input name="due" type="date" className="input w-32 py-1 text-xs" aria-label="Due date" />
+              <label className="flex shrink-0 cursor-pointer items-center gap-1 text-xs text-muted" title="Private: not shown on the client page">
+                <input type="checkbox" name="private" className="accent-brand" /> Private
+              </label>
               <Submit className="btn-quiet px-2.5 py-1" pendingText="…">
                 Add
               </Submit>
@@ -366,7 +428,10 @@ function TaskList({ tasks, today, empty }: { tasks: Task[]; today: string; empty
       {tasks.map((t) => (
         <li key={t.id} className="group flex items-center gap-2.5 py-1">
           <AutoCheck checked={t.done} label={t.title} onSave={toggleTask.bind(null, t.id)} />
-          <span className={`flex-1 text-sm ${t.done ? "text-muted line-through" : ""}`}>{t.title}</span>
+          <span className={`flex-1 text-sm ${t.done ? "text-muted line-through" : ""}`}>
+            {t.title}
+            {!t.visible_to_client && <span className="ml-1.5 pill bg-paper text-muted ring-1 ring-line">private</span>}
+          </span>
           {t.due && !t.done && <span className={`text-xs ${t.due < today ? "font-medium text-bad" : "text-muted"}`}>{relDays(t.due)}</span>}
           <span className="opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
             <ActionButton action={deleteTask.bind(null, t.id)} className="btn-danger px-1.5 py-0 text-xs">

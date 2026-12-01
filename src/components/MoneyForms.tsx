@@ -2,11 +2,12 @@
 
 import { useActionState, useState } from "react";
 import { addTransaction, importCsv, type ImportResult } from "@/app/app/actions";
+import type { ForOption } from "@/lib/forOptions";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/tax";
 import { Submit } from "./ui";
 
 /** One-line entry, Harvest-style: in/out, date, amount, category, what for, add. */
-export function AddTransaction({ clients }: { clients: { id: string; name: string }[] }) {
+export function AddTransaction({ options, defaultFor = "" }: { options: ForOption[]; defaultFor?: string }) {
   const [kind, setKind] = useState<"income" | "expense">("expense");
   const categories = kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const [category, setCategory] = useState(categories[0].name);
@@ -41,13 +42,25 @@ export function AddTransaction({ clients }: { clients: { id: string; name: strin
           ))}
         </select>
         <input name="description" aria-label="What for" className="input min-w-40 flex-1" placeholder={kind === "income" ? "What for, e.g. Wedding stationery" : "What for, e.g. Adobe subscription"} />
-        {kind === "income" && clients.length > 0 && (
-          <select name="client_id" aria-label="Client" className="input w-40">
-            <option value="">No client</option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
+        {options.length > 1 && (
+          <select name="for" aria-label="Client or project" className="input w-48" defaultValue={defaultFor}>
+            {options
+              .filter((o) => !o.group)
+              .map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            {[...new Set(options.filter((o) => o.group).map((o) => o.group!))].map((g) => (
+              <optgroup key={g} label={g}>
+                {options
+                  .filter((o) => o.group === g)
+                  .map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
         )}

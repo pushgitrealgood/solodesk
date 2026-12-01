@@ -21,7 +21,8 @@ import {
   yearProgress,
 } from "@/lib/tax";
 import type { Business, Invoice, Task, Transaction } from "@/lib/types";
-import { createInvoice, deleteTransaction, setTransactionCategory } from "./actions";
+import { forOptions, forValue } from "@/lib/forOptions";
+import { createInvoice, deleteTransaction, setTransactionCategory, setTransactionFor } from "./actions";
 
 export const metadata = { title: "Overview" };
 
@@ -39,7 +40,7 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
     supabase.from("businesses").select("*").eq("owner_id", userId).maybeSingle<Business>(),
     supabase.from("transactions").select("*").gte("date", year.from).lte("date", year.to).order("date", { ascending: false }).order("created_at", { ascending: false }).returns<Transaction[]>(),
     supabase.from("invoices").select("*").or(`status.neq.paid,issue_date.gte.${year.from}`).order("issue_date", { ascending: false }).order("number", { ascending: false }).returns<Invoice[]>(),
-    supabase.from("projects").select("id, name, client_id"),
+    supabase.from("projects").select("id, name, client_id, status").order("created_at", { ascending: false }),
     supabase.from("tasks").select("id, title, due, project_id").eq("done", false).eq("for_client", false).not("due", "is", null).lte("due", isoDaysFromToday(7)).order("due").limit(10).returns<Task[]>(),
     supabase.from("clients").select("id, name, status").order("name"),
     supabase.from("transactions").select("amount").eq("kind", "income").gte("date", isoDaysFromToday(-365)),
@@ -62,6 +63,10 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
   const owed = unpaid.reduce((s, i) => s + Number(i.total), 0);
   const shown = (txns ?? []).filter((t) => view === "all" || t.kind === view);
   const options = (kind: "income" | "expense") => (kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => ({ value: c.name, label: c.name }));
+  const live = (clients ?? []).filter((c) => c.status !== "past");
+  const forOpts = forOptions(live, (projects ?? []).filter((p) => p.status !== "done"));
+  // every line's current client / project stays choosable, even when it's past or done
+  const allOpts = forOptions(clients ?? [], projects ?? []);
   const href = (y: number, s = view) => `/app?year=${y}${s !== "all" ? `&show=${s}` : ""}`;
   const deadlines = [
     { date: year.poa1Due, label: `1st payment on account for ${year.label}, plus last year's balance` },
@@ -245,7 +250,7 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
             ))}
           </nav>
         </div>
-        <AddTransaction clients={(clients ?? []).filter((c) => c.status !== "past")} />
+        <AddTransaction options={forOpts} />
         {shown.length ? (
           <div className="overflow-x-auto">
             <table className="tbl">
@@ -254,6 +259,7 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
                   <th>Date</th>
                   <th>What for</th>
                   <th>Category</th>
+                  <th className="hidden md:table-cell">Client / project</th>
                   <th className="hidden sm:table-cell">Box</th>
                   <th className="text-right">Amount</th>
                   <th className="w-8" />
@@ -265,7 +271,6 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
                     <td className="whitespace-nowrap text-muted">{date(t.date)}</td>
                     <td className="max-w-64 truncate" title={t.description}>
                       {t.description || <span className="text-muted">—</span>}
-                      {t.client_id && <span className="text-muted"> · {clientName(t.client_id)}</span>}
                     </td>
                     <td className="py-1.5">
                       {t.invoice_id ? (
@@ -274,6 +279,13 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
                         </Link>
                       ) : (
                         <AutoSelect label="Category" value={t.category} options={options(t.kind)} onSave={setTransactionCategory.bind(null, t.id)} className="input w-48 py-1 text-xs" />
+                      )}
+                    </td>
+                    <td className="hidden py-1.5 md:table-cell">
+                      {t.invoice_id ? (
+                        <span className="text-muted">{[clientName(t.client_id), t.project_id && project(t.project_id)?.name].filter(Boolean).join(" · ")}</span>
+                      ) : (
+                        <AutoSelect label="Client or project" value={forValue(t)} options={allOpts} onSave={setTransactionFor.bind(null, t.id)} className="input w-44 py-1 text-xs" />
                       )}
                     </td>
                     <td className="hidden text-xs text-muted sm:table-cell">{categoryBox(t.kind, t.category)}</td>
@@ -295,7 +307,7 @@ export default async function Overview({ searchParams }: PageProps<"/app">) {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={4}>{shown.length} lines</td>
+                  <td colSpan={5}>{shown.length} lines</td>
                   <td className="text-right whitespace-nowrap">{money(shown.reduce((s, t) => s + (t.kind === "income" ? 1 : -1) * Number(t.amount), 0))}</td>
                   <td />
                 </tr>

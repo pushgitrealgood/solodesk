@@ -20,7 +20,7 @@ export const Icon = ({ name, className = "size-4" }: { name: string; className?:
   </svg>
 );
 
-const item = "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm";
+const item = "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[15px] md:py-1.5 md:text-sm";
 const on = "bg-white font-semibold text-ink shadow-[0_0_0_1px_var(--color-line)]";
 const off = "text-muted hover:bg-white/70 hover:text-ink";
 
@@ -80,7 +80,7 @@ export function AppNav({ clients }: { clients: NavClient[] }) {
                 {list.map((c) => {
                   const active = path === `/app/clients/${c.id}`;
                   return (
-                    <Link key={c.id} href={`/app/clients/${c.id}`} className={`${item} py-1 ${active ? on : off}`}>
+                    <Link key={c.id} href={`/app/clients/${c.id}`} className={`${item} md:py-1 ${active ? on : off}`}>
                       <span className="truncate">{c.name}</span>
                       {c.owed > 0 && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-warn" title="Has unpaid invoices" />}
                     </Link>

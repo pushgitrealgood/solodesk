@@ -307,7 +307,7 @@ export async function setInvoiceStatus(fd: FormData) {
       .from("invoices")
       .update({ status, paid_date: status === "paid" ? paidDate : null })
       .eq("id", id)
-      .select("id, number, total, client_id")
+      .select("id, number, total, client_id, project_id")
       .single(),
   );
   if (status === "paid") {
@@ -322,6 +322,7 @@ export async function setInvoiceStatus(fd: FormData) {
             category: "Client work",
             description: `Invoice ${invoice.number}`,
             client_id: invoice.client_id,
+            project_id: invoice.project_id,
           },
           { onConflict: "invoice_id" },
         ),
@@ -361,9 +362,28 @@ export async function addTransaction(fd: FormData) {
       amount,
       category: validCategory(kind, category) ? category : kind === "income" ? "Client work" : "Other",
       description: str(fd, "description"),
-      client_id: uuid(str(fd, "client_id")),
+      ...(await forTarget(supabase, str(fd, "for"))),
     }),
   );
+  refresh();
+}
+
+/** "p:<project id>" (its client too), "c:<client id>" or "" → the transaction's client_id / project_id. */
+async function forTarget(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], value: string) {
+  const id = uuid(value.slice(2));
+  if (value.startsWith("p:") && id) {
+    const { data } = await supabase.from("projects").select("id, client_id").eq("id", id).maybeSingle();
+    if (data) return { project_id: data.id as string, client_id: data.client_id as string | null };
+  }
+  if (value.startsWith("c:") && id) return { project_id: null, client_id: id };
+  return { project_id: null, client_id: null };
+}
+
+/** Moves a line to another client / project (or none). */
+export async function setTransactionFor(id: string, value: string) {
+  const { supabase } = await requireUser();
+  if (!uuid(id)) return;
+  check(await supabase.from("transactions").update(await forTarget(supabase, value)).eq("id", id).is("invoice_id", null));
   refresh();
 }
 
