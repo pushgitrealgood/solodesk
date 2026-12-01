@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoiceBadge, ProjectBadge } from "@/components/badges";
-import { AutoCheck, Submit } from "@/components/ui";
+import { AutoCheck } from "@/components/ui";
 import { date, money, relDays } from "@/lib/format";
 import { getPortalClient, isUnlocked } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -10,8 +10,8 @@ import { PortalProof } from "./PortalProof";
 import { ProjectTimeline } from "@/components/ProjectTimeline";
 import { projectEvents } from "@/lib/timeline";
 import { QuoteDocument } from "@/components/InvoiceDocument";
-import type { Invoice, Message, Project, Proof, Quote, Task } from "@/lib/types";
-import { clientMessage, clientToggleTask, lock, respondQuote } from "./actions";
+import type { Invoice, Project, Proof, Quote, Task } from "@/lib/types";
+import { clientToggleTask, lock, respondQuote } from "./actions";
 import { PinForm } from "./PinForm";
 
 export const metadata: Metadata = { title: "Your projects", robots: { index: false, follow: false } };
@@ -51,9 +51,8 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
     .order("due", { nullsFirst: false })
     .returns<Project[]>();
   const ids = (projects ?? []).map((p) => p.id);
-  const [{ data: tasks }, { data: messages }, { data: invoices }, { data: proofs }, { data: quotes }] = await Promise.all([
+  const [{ data: tasks }, { data: invoices }, { data: proofs }, { data: quotes }] = await Promise.all([
     db.from("tasks").select("*").in("project_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).eq("visible_to_client", true).order("done").order("position").returns<Task[]>(),
-    db.from("messages").select("*").in("project_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).order("created_at").returns<Message[]>(),
     db.from("invoices").select("*").eq("client_id", client.id).neq("status", "draft").order("issue_date", { ascending: false }).returns<Invoice[]>(),
     db.from("proofs").select("*").in("project_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).order("version", { ascending: false }).returns<Proof[]>(),
     db.from("quotes").select("*").eq("client_id", client.id).neq("status", "draft").order("created_at", { ascending: false }).returns<Quote[]>(),
@@ -98,7 +97,6 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
       {open.map((p) => {
         const theirs = (tasks ?? []).filter((t) => t.project_id === p.id && t.for_client);
         const ours = (tasks ?? []).filter((t) => t.project_id === p.id && !t.for_client);
-        const thread = (messages ?? []).filter((m) => m.project_id === p.id);
         return (
           <section key={p.id} className="card space-y-4">
             <div className="flex flex-wrap items-center gap-3">
@@ -155,23 +153,6 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
               </div>
             )}
 
-            <div className="space-y-2">
-              <p className="label">Messages</p>
-              {thread.map((m) => (
-                <div key={m.id} className={`max-w-[85%] rounded-md px-4 py-2.5 text-sm ${m.from_client ? "ml-auto bg-brand-soft" : "bg-paper"}`}>
-                  <p className="text-xs font-semibold text-muted">
-                    {m.author} · {date(m.created_at)}
-                  </p>
-                  <p className="whitespace-pre-wrap">{m.body}</p>
-                </div>
-              ))}
-              <form action={clientMessage.bind(null, key, p.id)} className="space-y-2">
-                <textarea name="body" required rows={2} className="input" placeholder={`Message ${from}`} aria-label="Message" />
-                <Submit className="btn" pendingText="Sending…">
-                  Send
-                </Submit>
-              </form>
-            </div>
           </section>
         );
       })}

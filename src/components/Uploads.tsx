@@ -16,9 +16,21 @@ async function upload(userId: string, folder: "proofs" | "receipts", file: File)
   return path;
 }
 
-/** New proof version: a Figma (or any https) link, or a PDF / image. */
+/** A new version to approve: a design (Figma, image, PDF), a website (staging or live link) or a document. */
+const KINDS = [
+  ["design", "Design"],
+  ["website", "Website"],
+  ["document", "Document / other"],
+] as const;
+const KIND_HINT = {
+  design: { title: "What is it? e.g. Logo routes", url: "Figma or other link (https://…)", note: "Note for the client (optional)" },
+  website: { title: "What to check, e.g. Home and About pages", url: "Staging or live page (https://…)", note: "What changed / what to look at" },
+  document: { title: "What is it? e.g. Brand guidelines", url: "Link (Google Doc, Dropbox…) or add a file", note: "Note for the client (optional)" },
+};
+
 export function ProofForm({ projectId, userId }: { projectId: string; userId: string }) {
   const [error, setError] = useState("");
+  const [kind, setKind] = useState<(typeof KINDS)[number][0]>("design");
   const [pending, start] = useTransition();
   const form = useRef<HTMLFormElement>(null);
   return (
@@ -45,17 +57,29 @@ export function ProofForm({ projectId, userId }: { projectId: string; userId: st
     >
       <input type="hidden" name="project_id" value={projectId} />
       <div className="flex flex-wrap gap-2">
-        <input name="title" className="input min-w-36 flex-1" placeholder="What is it? e.g. Logo routes" aria-label="Proof title" />
-        <input name="url" type="url" className="input min-w-48 flex-[2]" placeholder="Figma or other link (https://…)" aria-label="Link" />
+        <nav className="seg" aria-label="What is it?">
+          {KINDS.map(([k, label]) => (
+            <button key={k} type="button" onClick={() => setKind(k)} aria-current={kind === k ? "true" : undefined}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <input type="hidden" name="kind" value={kind} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input name="title" className="input min-w-36 flex-1" placeholder={KIND_HINT[kind].title} aria-label="What is it?" />
+        <input name="url" type="url" required={kind === "website"} className="input min-w-48 flex-[2]" placeholder={KIND_HINT[kind].url} aria-label="Link" />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="text-xs text-muted">
-          or a file{" "}
-          <input name="file" type="file" accept="image/*,application/pdf" className="text-xs file:mr-2 file:rounded file:border file:border-edge file:bg-white file:px-2 file:py-0.5" />
-        </label>
-        <input name="note" className="input min-w-40 flex-1 py-1" placeholder="Note for the client (optional)" aria-label="Note" />
+        {kind !== "website" && (
+          <label className="text-xs text-muted">
+            or a file{" "}
+            <input name="file" type="file" accept="image/*,application/pdf" className="text-xs file:mr-2 file:rounded file:border file:border-edge file:bg-white file:px-2 file:py-0.5" />
+          </label>
+        )}
+        <input name="note" className="input min-w-40 flex-1 py-1" placeholder={KIND_HINT[kind].note} aria-label="Note" />
         <button className="btn py-1" disabled={pending}>
-          {pending ? "Adding…" : "Send for approval"}
+          {pending ? "Sending…" : "Send for approval"}
         </button>
       </div>
       {error && <p className="text-xs text-bad">{error}</p>}

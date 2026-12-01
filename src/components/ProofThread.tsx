@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { ChangeList } from "@/components/ChangeList";
 import { ProofView } from "@/components/ProofView";
 import { date } from "@/lib/format";
 import { PROOF_STATUS } from "@/lib/proofs";
 import type { Proof, ProofComment } from "@/lib/types";
 
 type Side = "designer" | "client";
-type Event = { at: string; side: Side; who: string; kind: "version" | "approved" | "changes" | "comment"; version: number; title?: string; body?: string };
+type Event = { at: string; side: Side; who: string; kind: "version" | "approved" | "changes" | "comment"; version: number; title?: string; body?: string; proofId?: string };
 
 /**
  * A project's proofs as one conversation: the chosen version large on the left (with version switchers),
@@ -44,11 +45,12 @@ export function ProofThread({
     ...sorted.map((p): Event => ({ at: p.created_at, side: "designer", who: designerName, kind: "version", version: p.version, title: p.title, body: p.note })),
     ...sorted
       .filter((p) => p.responded_at && p.status !== "waiting")
-      .map((p): Event => ({ at: p.responded_at!, side: "client", who: p.responded_by || clientName, kind: p.status as "approved" | "changes", version: p.version, body: p.client_comment })),
-    ...comments.map((c): Event => ({ at: c.created_at, side: c.from_client ? "client" : "designer", who: c.author || (c.from_client ? clientName : designerName), kind: "comment", version: versionOf(c.proof_id), body: c.body })),
+      .map((p): Event => ({ at: p.responded_at!, side: "client", who: p.responded_by || clientName, kind: p.status as "approved" | "changes", version: p.version, body: p.client_comment, proofId: p.id })),
+    ...comments.filter((c) => !c.is_change).map((c): Event => ({ at: c.created_at, side: c.from_client ? "client" : "designer", who: c.author || (c.from_client ? clientName : designerName), kind: "comment", version: versionOf(c.proof_id), body: c.body })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 
   const name = (e: Event) => (e.side === viewer ? "You" : e.who);
+  const changesFor = (proofId?: string) => comments.filter((c) => c.is_change && c.proof_id === proofId);
 
   return (
     <div className="space-y-4">
@@ -120,7 +122,11 @@ export function ProofThread({
                     )}
                     {e.kind === "approved" && <p className="font-medium text-good">✓ Approved v{e.version}</p>}
                     {e.kind === "changes" && <p className="font-medium text-bad">Asked for changes on v{e.version}</p>}
-                    {e.body && <p className="whitespace-pre-wrap">{e.body}</p>}
+                    {e.kind === "changes" && changesFor(e.proofId).length > 0 ? (
+                      <ChangeList items={changesFor(e.proofId)} editable={viewer === "designer"} />
+                    ) : (
+                      e.body && <p className="whitespace-pre-wrap">{e.body}</p>
+                    )}
                   </div>
                 </li>
               ))}

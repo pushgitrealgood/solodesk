@@ -8,14 +8,13 @@ export type DueItem = { date: string; text: string; sub: string; href: string };
 type Db = Awaited<ReturnType<typeof createClient>>;
 type ProjectRef = { id: string; name: string; clients: { name: string } | null } | null;
 
-/** What clients did lately (their messages, approvals, change requests, comments, quote replies, ticked requests) and what's due today or overdue. */
+/** What clients did lately (approvals, change requests, comments, quote replies, ticked requests) and what's due today or overdue. */
 export async function loadActivity(supabase: Db) {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const today = todayIso();
-  const [{ data: msgs }, { data: proofs }, { data: comments }, { data: quotes }, { data: ticked }, { data: tasks }, { data: invoices }] = await Promise.all([
-    supabase.from("messages").select("body, author, created_at, projects(id, name, clients(name))").eq("from_client", true).gte("created_at", since).limit(30),
+  const [{ data: proofs }, { data: comments }, { data: quotes }, { data: ticked }, { data: tasks }, { data: invoices }] = await Promise.all([
     supabase.from("proofs").select("version, status, responded_by, responded_at, projects(id, name, clients(name))").not("responded_at", "is", null).gte("responded_at", since).limit(30),
-    supabase.from("proof_comments").select("body, author, created_at, proofs(version, projects(id, name, clients(name)))").eq("from_client", true).gte("created_at", since).limit(30),
+    supabase.from("proof_comments").select("body, author, created_at, proofs(version, projects(id, name, clients(name)))").eq("from_client", true).eq("is_change", false).gte("created_at", since).limit(30),
     supabase.from("quotes").select("id, number, title, status, accepted_by, responded_at, clients(name)").not("responded_at", "is", null).gte("responded_at", since).limit(30),
     supabase.from("tasks").select("title, done_at, projects(id, name, clients(name))").eq("for_client", true).eq("done", true).gte("done_at", since).limit(30),
     supabase.from("tasks").select("title, due, project_id, client_id").eq("done", false).eq("for_client", false).not("due", "is", null).lte("due", today).limit(30),
@@ -25,15 +24,11 @@ export async function loadActivity(supabase: Db) {
   const clip = (s: string) => (s.length > 90 ? `${s.slice(0, 90)}…` : s);
 
   const items: ActivityItem[] = [
-    ...(msgs ?? []).map((m) => {
-      const p = m.projects as unknown as ProjectRef;
-      return { at: m.created_at, text: `${m.author || "Client"}: “${clip(m.body)}”`, sub: where(p), href: `/app/projects/${p?.id}?tab=messages`, tone: "brand" as const };
-    }),
     ...(proofs ?? []).map((x) => {
       const p = x.projects as unknown as ProjectRef;
       return {
         at: x.responded_at!,
-        text: x.status === "approved" ? `${x.responded_by || "Client"} approved proof v${x.version}` : `${x.responded_by || "Client"} asked for changes on v${x.version}`,
+        text: x.status === "approved" ? `${x.responded_by || "Client"} approved v${x.version}` : `${x.responded_by || "Client"} asked for changes on v${x.version}`,
         sub: where(p),
         href: `/app/projects/${p?.id}?tab=proofs`,
         tone: x.status === "approved" ? ("good" as const) : ("bad" as const),
@@ -41,7 +36,7 @@ export async function loadActivity(supabase: Db) {
     }),
     ...(comments ?? []).map((c) => {
       const pr = c.proofs as unknown as { version: number; projects: ProjectRef } | null;
-      return { at: c.created_at, text: `${c.author || "Client"} on proof v${pr?.version}: “${clip(c.body)}”`, sub: where(pr?.projects ?? null), href: `/app/projects/${pr?.projects?.id}?tab=proofs`, tone: "brand" as const };
+      return { at: c.created_at, text: `${c.author || "Client"} on v${pr?.version}: “${clip(c.body)}”`, sub: where(pr?.projects ?? null), href: `/app/projects/${pr?.projects?.id}?tab=proofs`, tone: "brand" as const };
     }),
     ...(quotes ?? []).map((q) => ({
       at: q.responded_at!,

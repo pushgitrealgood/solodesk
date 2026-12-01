@@ -53,7 +53,7 @@ export default async function PortalProofs({ params, searchParams }: PageProps<"
             ← {client.name}
           </Link>
         </p>
-        <h1 className="h1">{project.name}: proofs</h1>
+        <h1 className="h1">{project.name}: approvals</h1>
       </header>
       <ProofThread
         proofs={proofs ?? []}
@@ -72,7 +72,7 @@ export default async function PortalProofs({ params, searchParams }: PageProps<"
                 name="comment"
                 rows={3}
                 className="input"
-                placeholder={latest.status === "waiting" ? "Your thoughts (say what to change if it's not right yet)" : `Message ${designer} about v${latest.version}`}
+                placeholder={latest.status === "waiting" ? "Your thoughts. Asking for changes? Put each change on its own line." : `Message ${designer} about v${latest.version}`}
                 aria-label="Message"
               />
               <input type="hidden" name="name" value={me} />

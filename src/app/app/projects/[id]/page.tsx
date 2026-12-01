@@ -8,25 +8,24 @@ import { date, hm, money, money0, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import { ProjectTimeline } from "@/components/ProjectTimeline";
 import { projectEvents } from "@/lib/timeline";
-import { PROJECT_STATUS, type Client, type Invoice, type Message, type Project, type ProjectStatus, type Proof, type Quote, type Task, type TimeEntry } from "@/lib/types";
+import { PROJECT_STATUS, type Client, type Invoice, type Project, type ProjectStatus, type Proof, type Quote, type Task, type TimeEntry } from "@/lib/types";
 import { TimePanel } from "../../clients/[id]/ProjectExtras";
 import { ProjectProofs } from "./ProjectProofs";
-import { addTask, deleteProject, deleteTask, postMessage, setProjectStatus, toggleTask, updateProject } from "../../actions";
+import { addTask, deleteProject, deleteTask, setProjectStatus, toggleTask, updateProject } from "../../actions";
 
 const ORDER: ProjectStatus[] = ["active", "quoted", "enquiry", "on_hold", "done"];
 const stageOptions = ORDER.map((s) => ({ value: s, label: PROJECT_STATUS[s] }));
 const TABS = [
   { id: "todos", label: "To-dos" },
-  { id: "proofs", label: "Proofs" },
+  { id: "proofs", label: "Approvals" },
   { id: "time", label: "Time" },
-  { id: "messages", label: "Messages" },
   { id: "settings", label: "Settings" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
 export const metadata = { title: "Project" };
 
-/** One project, one thing at a time: to-dos, proofs, time, messages, settings. */
+/** One project, one thing at a time: to-dos, approvals, time, settings. */
 export default async function ProjectPage({ params, searchParams }: PageProps<"/app/projects/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
@@ -34,10 +33,9 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const { supabase } = await requireUser();
   const { data: p } = await supabase.from("projects").select("*").eq("id", id).maybeSingle<Project>();
   if (!p) notFound();
-  const [{ data: client }, { data: tasks }, { data: messages }, { data: proofs }, { data: time }, { data: invoices }, { data: costs }, { data: quotes }] = await Promise.all([
+  const [{ data: client }, { data: tasks }, { data: proofs }, { data: time }, { data: invoices }, { data: costs }, { data: quotes }] = await Promise.all([
     p.client_id ? supabase.from("clients").select("*").eq("id", p.client_id).maybeSingle<Client>() : Promise.resolve({ data: null }),
     supabase.from("tasks").select("*").eq("project_id", id).order("done").order("position").returns<Task[]>(),
-    supabase.from("messages").select("*").eq("project_id", id).order("created_at").returns<Message[]>(),
     supabase.from("proofs").select("*").eq("project_id", id).returns<Proof[]>(),
     supabase.from("time_entries").select("*").eq("project_id", id).returns<TimeEntry[]>(),
     supabase.from("invoices").select("id, number, total, status, issue_date, due_date, paid_date").eq("project_id", id).returns<Invoice[]>(),
@@ -57,7 +55,6 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     todos: `${mine.filter((t) => !t.done).length + theirs.filter((t) => !t.done).length}`,
     proofs: waiting ? `${waiting} waiting` : `${proofs?.length ?? 0}`,
     time: `${hm(minutes)} h`,
-    messages: `${messages?.length ?? 0}`,
     settings: "",
   };
 
@@ -101,6 +98,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           due={p.due}
           today={today}
           events={projectEvents({ tasks: all, proofs: proofs ?? [], invoices: invoices ?? [], quotes: quotes ?? [] })}
+          projectId={p.id}
         />
         <nav className="tabs" aria-label="Project">
           {TABS.map((t) => (
@@ -162,35 +160,6 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
       {tab === "time" && <TimePanel project={p} entries={time ?? []} />}
 
-      {tab === "messages" && (
-        <div className="max-w-2xl space-y-3">
-          {p.shared && client?.pin_hash ? (
-            <p className="text-xs text-muted">Shown on {who}&apos;s client page.</p>
-          ) : (
-            <p className="text-xs text-muted">Notes for you: turn on the client page and share this project (Settings) for {who} to see them.</p>
-          )}
-          {messages?.length ? (
-            <ul className="space-y-3">
-              {messages.map((m) => (
-                <li key={m.id} className={`border-l-2 pl-3 text-sm ${m.from_client ? "border-brand" : "border-line"}`}>
-                  <p className="text-xs text-muted">
-                    <span className="font-medium text-ink">{m.author || (m.from_client ? "Client" : "You")}</span> · {date(m.created_at)}
-                  </p>
-                  <p className="whitespace-pre-wrap">{m.body}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">No messages yet.</p>
-          )}
-          <form action={postMessage} className="space-y-2">
-            <input type="hidden" name="project_id" value={p.id} />
-            <textarea name="body" required rows={3} className="input" placeholder="Write a message" aria-label="Message" />
-            <Submit pendingText="Sending…">Send</Submit>
-          </form>
-        </div>
-      )}
-
       {tab === "settings" && (
         <div className="max-w-2xl space-y-8">
           <form action={updateProject} className="grid gap-3 sm:grid-cols-2">
@@ -237,7 +206,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <form action={deleteProject} className="border-t border-line pt-4">
             <input type="hidden" name="id" value={p.id} />
             <input type="hidden" name="client_id" value={p.client_id ?? ""} />
-            <ConfirmSubmit className="btn-danger -ml-2.5" message={`Delete ${p.name}, its to-dos, proofs, time and messages?`}>
+            <ConfirmSubmit className="btn-danger -ml-2.5" message={`Delete ${p.name}, its to-dos, approvals and time?`}>
               Delete project
             </ConfirmSubmit>
           </form>

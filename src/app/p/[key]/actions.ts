@@ -77,6 +77,16 @@ export async function respondProof(key: string, proofId: string, decision: "appr
   const comment = String(fd.get("comment") ?? "").trim().slice(0, 5000);
   const name = String(fd.get("name") ?? "").trim().slice(0, 100) || client.contact_name || client.name;
   await db.from("proofs").update({ status: decision, client_comment: comment, responded_by: name, responded_at: new Date().toISOString() }).eq("id", proofId);
+  // each line of a change request becomes a checklist item the designer ticks off
+  if (decision === "changes" && comment) {
+    const lines = comment
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+      .filter(Boolean)
+      .slice(0, 50);
+    if (lines.length)
+      await db.from("proof_comments").insert(lines.map((body) => ({ owner_id: proof.owner_id, proof_id: proofId, from_client: true, author: name, body, is_change: true })));
+  }
   revalidatePath(`/p/${key}`, "layout");
   revalidatePath("/app", "layout");
 }

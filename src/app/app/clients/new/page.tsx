@@ -12,7 +12,7 @@ export default function NewClientPage() {
       <ClientFields />
       <div className="flex items-center gap-3">
         <Submit>Add client</Submit>
-        <Link href="/app" className="text-sm text-muted hover:text-ink">
+        <Link href="/app/clients" className="text-sm text-muted hover:text-ink">
           Cancel
         </Link>
       </div>

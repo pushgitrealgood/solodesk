@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ReceiptButton } from "@/components/Uploads";
 import { arrange, MONEY_TABS, OVERVIEW_PATH, OVERVIEW_SECTIONS } from "@/lib/sections";
 import { Diary } from "./Diary";
+import { ProjectsOverview } from "./ProjectsOverview";
 import { TimeSummary } from "./TimeSummary";
 import { InvoiceBadge } from "@/components/badges";
 import { AddTransaction, ImportCsv } from "@/components/MoneyForms";
@@ -429,6 +430,8 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
         <Stat label="Put aside for tax" value={money0(est.total)} note={f.bestProfit > 0 ? `${pct(est.effectiveRate)} of profit` : undefined} accent />
         <Stat label="Unpaid invoices" value={money0(owed)} note={overdue.length ? `${overdue.length} overdue` : undefined} bad={overdue.length > 0} />
       </div>
+
+      <ProjectsOverview />
 
       <SectionPage hideTitle>{blocks.year}</SectionPage>
 

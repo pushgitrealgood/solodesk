@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AppNav, Icon, type NavClient } from "@/components/AppNav";
+import { AppNav, Icon } from "@/components/AppNav";
 import { Bell } from "@/components/Bell";
 import { Logo } from "@/components/Logo";
 import { loadActivity } from "@/lib/activity";
@@ -12,20 +12,14 @@ import { signOut } from "@/app/login/actions";
 
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const { supabase, userId } = await requireUser();
-  const [{ data: business }, { data: clients }, { data: unpaid }, { data: running }] = await Promise.all([
+  const [{ data: business }, { data: running }] = await Promise.all([
     supabase.from("businesses").select("name, prefs").eq("owner_id", userId).maybeSingle<Pick<Business, "name" | "prefs">>(),
-    supabase.from("clients").select("id, name, status").order("name"),
-    supabase.from("invoices").select("client_id, total").eq("status", "sent"),
     supabase.from("time_entries").select("project_id, minutes, running_since, projects(name, client_id)").not("running_since", "is", null).limit(1).maybeSingle(),
   ]);
   const overview = arrange(OVERVIEW_SECTIONS, business?.prefs?.overview);
   const activity = await loadActivity(supabase);
-  const bell = <Bell items={activity.items} due={activity.due} seenAt={business?.prefs?.seen_at ?? null} />;
+  const bell = <Bell items={activity.items} due={activity.due} seenAt={business?.prefs?.seen_at ?? null} clearedAt={business?.prefs?.cleared_at ?? null} />;
   const timing = running as { project_id: string; minutes: number; running_since: string; projects: { name: string; client_id: string | null } | null } | null;
-  const nav: NavClient[] = (clients ?? []).map((c) => ({
-    ...c,
-    owed: (unpaid ?? []).filter((i) => i.client_id === c.id).length,
-  }));
   return (
     <Shell
       bell={bell}
@@ -45,10 +39,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
               )}
             </div>
           )}
-          <AppNav
-            clients={nav}
-            overview={{ sections: overview.all, hidden: [...overview.hiddenIds] }}
-          />
+          <AppNav overview={{ sections: overview.all, hidden: [...overview.hiddenIds] }} />
           <div className="mt-3 border-t border-line pt-3">
             <Link href="/app/settings" className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted hover:bg-white/70 hover:text-ink md:py-1.5">
               <Icon name="settings" />

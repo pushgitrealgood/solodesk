@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { savePrefs } from "@/app/app/actions";
 import type { SectionDef } from "@/lib/sections";
+import { Icon } from "./Icon";
 
 /**
- * The overview pages in the sidebar: drag ⋮⋮ to reorder (mouse or touch), "hide" to take one off the menu and Home.
+ * The overview pages in the sidebar: drag ⋮⋮ to reorder (mouse or touch), the eye to take one off the menu and Home (back in Settings → Menu).
  * Order and hidden pages are saved to the account.
  */
 export function SectionNav({ scope, sections, hidden: initialHidden, paths, match }: { scope: "overview" | "client"; sections: SectionDef[]; hidden: string[]; paths: Record<string, string>; match: Record<string, string[]> }) {
@@ -58,29 +59,33 @@ export function SectionNav({ scope, sections, hidden: initialHidden, paths, matc
     <div className="space-y-0.5">
       <ul ref={list} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} className="space-y-px">
         {shownIds.map((id) => (
-          <li key={id} data-id={id} className={`group flex items-center rounded-md ${dragging === id ? "bg-white shadow-[0_0_0_1px_var(--color-edge)]" : ""}`}>
+          <li key={id} data-id={id} className={`group relative flex items-center rounded-md ${dragging === id ? "bg-white shadow-[0_0_0_1px_var(--color-edge)]" : ""}`}>
             <button
               type="button"
               aria-label={`Drag to move ${label(id)}`}
               onPointerDown={onPointerDown(id)}
-              className="cursor-grab touch-none px-1 py-1.5 text-muted/50 opacity-100 group-hover:text-muted active:cursor-grabbing md:opacity-0 md:group-hover:opacity-100"
+              className="absolute top-1/2 -left-3 -translate-y-1/2 cursor-grab touch-none px-0.5 text-xs text-muted/50 group-hover:text-muted active:cursor-grabbing md:opacity-0 md:group-hover:opacity-100"
             >
               ⋮⋮
             </button>
             <Link
               href={paths[id]}
-              className={`min-w-0 flex-1 truncate rounded px-1.5 py-1.5 text-[15px] md:py-1 md:text-sm ${active === id ? "bg-white font-semibold text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-muted hover:text-ink"}`}
+              className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-2 text-[15px] md:py-1.5 md:text-sm ${active === id ? "bg-white font-semibold text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-muted hover:bg-white/70 hover:text-ink"}`}
             >
-                            {label(id)}
+              <Icon name={id === "money" ? "money" : id} className={`size-4 shrink-0 ${active === id ? "text-brand" : ""}`} />
+              <span className="truncate">{label(id)}</span>
             </Link>
             <button
               type="button"
               onClick={() => toggle(id)}
               aria-label={`Hide ${label(id)}`}
               title="Hide from the menu (bring it back in Settings)"
-              className="px-1.5 py-1 text-xs text-muted opacity-60 hover:text-ink md:opacity-0 md:group-hover:opacity-100"
+              className="absolute right-1 grid size-7 place-items-center rounded text-muted opacity-60 hover:text-ink md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
             >
-              hide
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12" />
+                <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6" />
+              </svg>
             </button>
           </li>
         ))}

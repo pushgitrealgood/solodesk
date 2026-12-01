@@ -24,6 +24,8 @@ export interface Prefs {
   client?: SectionPrefs;
   /** The activity bell was last opened at (ISO). */
   seen_at?: string;
+  /** Activity before this was cleared from the bell (ISO). */
+  cleared_at?: string;
 }
 
 export type ClientStatus = "lead" | "active" | "past";
@@ -117,9 +119,11 @@ export interface Transaction {
 }
 
 export type ProofStatus = "waiting" | "approved" | "changes";
+export type ProofKind = "design" | "website" | "document";
 export interface Proof {
   id: string;
   project_id: string;
+  kind: ProofKind;
   version: number;
   title: string;
   url: string | null;
@@ -174,6 +178,9 @@ export const CLIENT_STATUS: Record<ClientStatus, string> = { lead: "Lead", activ
 export interface ProofComment {
   id: string;
   proof_id: string;
+  /** One of the client's requested changes (a checklist item), ticked when you've done it. */
+  is_change: boolean;
+  resolved_at: string | null;
   from_client: boolean;
   author: string;
   body: string;

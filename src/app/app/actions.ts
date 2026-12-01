@@ -96,7 +96,7 @@ export async function deleteClient(fd: FormData) {
     check(await supabase.from("clients").delete().eq("id", id));
   }
   refresh();
-  redirect("/app");
+  redirect("/app/clients");
 }
 
 /** Sets the portal PIN (turns the portal on) or, with "off", turns it off. A new link signs everyone out too. */
@@ -559,6 +559,7 @@ export async function addProof(fd: FormData) {
       project_id,
       version: (last?.version ?? 0) + 1,
       title: str(fd, "title").slice(0, 200),
+      kind: ["design", "website", "document"].includes(str(fd, "kind")) ? str(fd, "kind") : "design",
       url: url || null,
       file_path: file_path || null,
       file_type: str(fd, "file_type").slice(0, 100) || null,
@@ -842,5 +843,39 @@ export async function saveMenu(fd: FormData) {
     prefs.overview = { order: prefs.overview?.order ?? all, hidden: all.filter((x) => !shown.has(x)) };
   }
   check(await supabase.from("businesses").upsert({ owner_id: userId, prefs }, { onConflict: "owner_id" }));
+  refresh();
+}
+
+/** The bell's Clear: hides everything up to now (new activity still shows). */
+export async function clearActivity() {
+  const { supabase, userId } = await requireUser();
+  const { data } = await supabase.from("businesses").select("prefs").eq("owner_id", userId).maybeSingle();
+  const now = new Date().toISOString();
+  const prefs = { ...((data?.prefs as Record<string, unknown>) ?? {}), seen_at: now, cleared_at: now };
+  check(await supabase.from("businesses").upsert({ owner_id: userId, prefs }, { onConflict: "owner_id" }));
+  refresh();
+}
+
+/** Timeline drag: a to-do's new due date. */
+export async function setTaskDue(id: string, due: string) {
+  const { supabase } = await requireUser();
+  if (!uuid(id) || !isDate(due)) return;
+  check(await supabase.from("tasks").update({ due }).eq("id", id));
+  refresh();
+}
+
+/** Timeline drag: a project's new deadline. */
+export async function setProjectDue(id: string, due: string) {
+  const { supabase } = await requireUser();
+  if (!uuid(id) || !isDate(due)) return;
+  check(await supabase.from("projects").update({ due }).eq("id", id));
+  refresh();
+}
+
+/** Tick (or untick) one of the client's requested changes. */
+export async function resolveChange(id: string, done: boolean) {
+  const { supabase } = await requireUser();
+  if (!uuid(id)) return;
+  check(await supabase.from("proof_comments").update({ resolved_at: done ? new Date().toISOString() : null }).eq("id", id).eq("is_change", true));
   refresh();
 }

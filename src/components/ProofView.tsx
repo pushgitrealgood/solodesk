@@ -1,8 +1,10 @@
 import { figmaEmbed } from "@/lib/proofs";
+import { WebsitePreview } from "./WebsitePreview";
 import type { Proof } from "@/lib/types";
 
 /** Shows a proof: Figma embedded, images inline, anything else (PDF, other links) as a link. `fileHref` opens the stored file. */
 export function ProofView({ proof, fileHref, tall }: { proof: Proof; fileHref: string | null; tall?: boolean }) {
+  if (proof.kind === "website" && proof.url) return <WebsitePreview url={proof.url} title={proof.title || `Version ${proof.version}`} tall={tall} />;
   const embed = figmaEmbed(proof.url);
   if (embed) {
     return (

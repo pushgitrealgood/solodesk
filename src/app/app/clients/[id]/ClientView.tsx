@@ -105,7 +105,7 @@ export async function ClientView({ id, section }: { id: string; section: string 
                   <th>Project</th>
                   <th>Stage</th>
                   <th className="hidden sm:table-cell">To-dos</th>
-                  <th className="hidden md:table-cell">Proof</th>
+                  <th className="hidden md:table-cell">Approval</th>
                   <th className="hidden md:table-cell">Time</th>
                   <th>Due</th>
                   <th className="text-right">Price</th>

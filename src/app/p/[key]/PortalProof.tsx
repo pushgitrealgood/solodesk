@@ -12,7 +12,7 @@ export function PortalProof({ portalKey, proof, from }: { portalKey: string; pro
       className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border p-4 transition hover:border-edge ${waiting ? "border-brand/40 bg-brand-soft/50" : "border-line"}`}
     >
       <span className="font-semibold">
-        {waiting ? `${from} would like your approval` : "Proofs"}: v{proof.version}
+        {waiting ? `${from} would like your approval` : "Latest for approval"}: v{proof.version}
         {proof.title && ` · ${proof.title}`}
       </span>
       <span className={`pill ${s.tone}`}>{s.label}</span>

@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { markActivitySeen } from "@/app/app/actions";
+import { clearActivity, markActivitySeen } from "@/app/app/actions";
 import type { ActivityItem, DueItem } from "@/lib/activity";
 import { relDays } from "@/lib/format";
 
 const TONE = { good: "bg-good", bad: "bg-bad", brand: "bg-brand", muted: "bg-muted" };
 
 /** The bell: client activity since you last looked (numbered), and what's due today or overdue. Opening it marks the activity as seen. */
-export function Bell({ items, due, seenAt }: { items: ActivityItem[]; due: DueItem[]; seenAt: string | null }) {
+export function Bell({ items: all, due, seenAt, clearedAt }: { items: ActivityItem[]; due: DueItem[]; seenAt: string | null; clearedAt: string | null }) {
+  const items = all.filter((i) => !clearedAt || i.at > clearedAt);
   const [open, setOpen] = useState(false);
   const [, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
@@ -64,7 +65,14 @@ export function Bell({ items, due, seenAt }: { items: ActivityItem[]; due: DueIt
             </div>
           )}
           <div className="p-3">
-            <p className="mb-1.5 text-xs font-semibold text-muted">From your clients</p>
+            <div className="mb-1.5 flex items-center justify-between">
+              <p className="text-xs font-semibold text-muted">From your clients</p>
+              {items.length > 0 && (
+                <button type="button" onClick={() => start(() => clearActivity())} className="text-xs text-muted hover:text-ink">
+                  Clear
+                </button>
+              )}
+            </div>
             {items.length ? (
               <ul className="space-y-2">
                 {items.map((it, i) => (
@@ -82,7 +90,7 @@ export function Bell({ items, due, seenAt }: { items: ActivityItem[]; due: DueIt
                 ))}
               </ul>
             ) : (
-              <p className="text-muted">Nothing in the last 30 days.</p>
+              <p className="text-muted">{clearedAt ? "All clear." : "Nothing in the last 30 days."}</p>
             )}
           </div>
           <Link href="/app/diary" onClick={() => setOpen(false)} className="block border-t border-line px-3 py-2 text-center text-xs text-muted hover:text-ink">

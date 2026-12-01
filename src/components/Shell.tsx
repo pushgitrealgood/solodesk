@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Logo } from "./Logo";
 
@@ -16,9 +17,9 @@ export function Shell({ sidebar, bell, children }: { sidebar: ReactNode; bell?: 
         </button>
         <Logo href="/app" />
         <span className="ml-auto">{bell}</span>
-        <button type="button" onClick={() => setOpen(true)} className="btn-quiet py-1">
+        <Link href="/app/clients" className="btn-quiet py-1">
           Clients
-        </button>
+        </Link>
       </div>
 
       {open && <div className="fixed inset-0 z-40 bg-black/30 md:hidden" onClick={() => setOpen(false)} aria-hidden />}
