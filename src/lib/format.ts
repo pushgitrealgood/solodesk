@@ -26,3 +26,6 @@ export function relDays(iso: string) {
 }
 
 export const pct = (n: number) => `${Math.round(n * 100)}%`;
+
+/** Minutes as h:mm, e.g. 90 → "1:30". */
+export const hm = (minutes: number) => `${Math.floor(minutes / 60)}:${String(Math.round(minutes % 60)).padStart(2, "0")}`;

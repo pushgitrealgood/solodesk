@@ -136,6 +136,7 @@ function projectFields(fd: FormData) {
     quote: optionalMoney(fd, "quote"),
     notes: str(fd, "notes"),
     shared: fd.get("shared") === "on",
+    hourly_rate: optionalMoney(fd, "hourly_rate"),
   };
 }
 
@@ -508,4 +509,263 @@ export async function importCsv(_prev: ImportResult | null, fd: FormData): Promi
   }
   refresh();
   return { added: fresh.length, skipped: rows.length - fresh.length };
+}
+
+// ───────── layout prefs ─────────
+
+/** Saves a page's section order and hidden sections (from the sidebar). */
+export async function savePrefs(scope: "overview" | "client", order: string[], hidden: string[]) {
+  const { supabase, userId } = await requireUser();
+  if (scope !== "overview" && scope !== "client") return;
+  const clean = (a: string[]) => a.filter((x) => typeof x === "string" && /^[a-z-]{1,30}$/.test(x)).slice(0, 30);
+  const { data } = await supabase.from("businesses").select("prefs").eq("owner_id", userId).maybeSingle();
+  const prefs = { ...((data?.prefs as Record<string, unknown>) ?? {}), [scope]: { order: clean(order), hidden: clean(hidden) } };
+  check(await supabase.from("businesses").upsert({ owner_id: userId, prefs }, { onConflict: "owner_id" }));
+  refresh();
+}
+
+// ───────── reminders (to-dos without a project) ─────────
+
+export async function addReminder(fd: FormData) {
+  const { supabase } = await requireUser();
+  const title = str(fd, "title");
+  if (!title) return;
+  check(await supabase.from("tasks").insert({ title, due: optionalDate(fd, "due"), client_id: uuid(str(fd, "client_id")), visible_to_client: false }));
+  refresh();
+}
+
+// ───────── proofs ─────────
+
+const isLink = (s: string) => /^https:\/\/[^\s]+$/i.test(s) && s.length < 2000;
+
+/** A new version for the client to approve: a link (Figma etc.) or a file already uploaded to the user's storage folder. */
+export async function addProof(fd: FormData) {
+  const { supabase, userId } = await requireUser();
+  const project_id = uuid(str(fd, "project_id"));
+  const url = str(fd, "url");
+  const file_path = str(fd, "file_path");
+  if (!project_id) return;
+  if (url && !isLink(url)) throw new Error("Paste a full https:// link");
+  if (file_path && !file_path.startsWith(`${userId}/`)) throw new Error("Upload the file again");
+  if (!url && !file_path) throw new Error("Add a link or a file");
+  const { data: last } = await supabase.from("proofs").select("version").eq("project_id", project_id).order("version", { ascending: false }).limit(1).maybeSingle();
+  check(
+    await supabase.from("proofs").insert({
+      project_id,
+      version: (last?.version ?? 0) + 1,
+      title: str(fd, "title").slice(0, 200),
+      url: url || null,
+      file_path: file_path || null,
+      file_type: str(fd, "file_type").slice(0, 100) || null,
+      note: str(fd, "note").slice(0, 2000),
+    }),
+  );
+  refresh();
+}
+
+export async function deleteProof(id: string) {
+  const { supabase } = await requireUser();
+  if (!uuid(id)) return;
+  const { data } = await supabase.from("proofs").delete().eq("id", id).select("file_path").maybeSingle();
+  if (data?.file_path) await supabase.storage.from("files").remove([data.file_path]);
+  refresh();
+}
+
+// ───────── quotes ─────────
+
+function itemsFrom(fd: FormData): { items: InvoiceItem[]; total: number } {
+  const descriptions = fd.getAll("item_description").map(String);
+  const quantities = fd.getAll("item_quantity").map(Number);
+  const prices = fd.getAll("item_unit_price").map((v) => Number(String(v).replace(/[£,\s]/g, "")));
+  const items: InvoiceItem[] = descriptions
+    .map((description, i) => ({
+      description: description.trim(),
+      quantity: Number.isFinite(quantities[i]) ? quantities[i] : 1,
+      unit_price: Number.isFinite(prices[i]) ? Math.round(prices[i] * 100) / 100 : 0,
+    }))
+    .filter((i) => i.description || i.unit_price);
+  return { items, total: Math.round(items.reduce((s, i) => s + i.quantity * i.unit_price, 0) * 100) / 100 };
+}
+
+export async function createQuote(fd: FormData) {
+  const { supabase } = await requireUser();
+  const client_id = uuid(str(fd, "client_id"));
+  if (!client_id) throw new Error("Choose a client");
+  const project_id = uuid(str(fd, "project_id"));
+  const { count } = await supabase.from("quotes").select("id", { count: "exact", head: true });
+  let title = str(fd, "title") || "Quote";
+  let items: InvoiceItem[] = [];
+  if (project_id) {
+    const { data: p } = await supabase.from("projects").select("name, quote").eq("id", project_id).maybeSingle();
+    if (p) {
+      title = str(fd, "title") || p.name;
+      items = [{ description: p.name, quantity: 1, unit_price: Number(p.quote ?? 0) }];
+    }
+  }
+  const quote = must(
+    await supabase
+      .from("quotes")
+      .insert({
+        client_id,
+        project_id,
+        number: `Q-${String((count ?? 0) + 1).padStart(4, "0")}`,
+        title,
+        items,
+        total: items.reduce((s, i) => s + i.quantity * i.unit_price, 0),
+        valid_until: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+      })
+      .select("id")
+      .single(),
+  );
+  refresh();
+  redirect(`/app/quotes/${quote.id}`);
+}
+
+export async function saveQuote(fd: FormData) {
+  const { supabase } = await requireUser();
+  const id = uuid(str(fd, "id"));
+  if (!id) return;
+  const { items, total } = itemsFrom(fd);
+  const deposit = Math.round(Number(str(fd, "deposit_percent")) || 0);
+  check(
+    await supabase
+      .from("quotes")
+      .update({
+        title: str(fd, "title") || "Quote",
+        valid_until: optionalDate(fd, "valid_until"),
+        deposit_percent: Math.min(100, Math.max(0, deposit)),
+        notes: str(fd, "notes"),
+        items,
+        total,
+      })
+      .eq("id", id)
+      .in("status", ["draft", "sent"]),
+  );
+  refresh();
+}
+
+/** Draft ⇄ sent (sent quotes show on the client's page, where they accept or decline). */
+export async function setQuoteStatus(fd: FormData) {
+  const { supabase } = await requireUser();
+  const id = uuid(str(fd, "id"));
+  const status = str(fd, "status");
+  if (!id || !["draft", "sent"].includes(status)) return;
+  check(await supabase.from("quotes").update({ status }).eq("id", id).in("status", ["draft", "sent", "declined"]));
+  refresh();
+}
+
+export async function deleteQuote(fd: FormData) {
+  const { supabase } = await requireUser();
+  const id = uuid(str(fd, "id"));
+  if (!id) return;
+  const { data } = await supabase.from("quotes").delete().eq("id", id).select("client_id").maybeSingle();
+  refresh();
+  redirect(data?.client_id ? `/app/clients/${data.client_id}#c-quotes` : "/app");
+}
+
+// ───────── time ─────────
+
+const minutesSince = (iso: string) => Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+
+/** Stops whatever timer is running (adds its time). */
+async function stopRunning(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"]) {
+  const { data: running } = await supabase.from("time_entries").select("id, minutes, running_since").not("running_since", "is", null);
+  for (const r of running ?? []) {
+    check(await supabase.from("time_entries").update({ minutes: r.minutes + minutesSince(r.running_since!), running_since: null }).eq("id", r.id));
+  }
+}
+
+export async function startTimer(projectId: string) {
+  const { supabase } = await requireUser();
+  if (!uuid(projectId)) return;
+  await stopRunning(supabase);
+  check(await supabase.from("time_entries").insert({ project_id: projectId, running_since: new Date().toISOString() }));
+  refresh();
+}
+
+export async function stopTimer() {
+  const { supabase } = await requireUser();
+  await stopRunning(supabase);
+  refresh();
+}
+
+/** "1.5" or "1.5h" (hours), "1:30" or "90m" → minutes. */
+function parseDuration(s: string) {
+  const t = s.trim().toLowerCase();
+  let m: RegExpMatchArray | null;
+  if ((m = t.match(/^(\d+):(\d{1,2})$/))) return Number(m[1]) * 60 + Number(m[2]);
+  if ((m = t.match(/^(\d+(?:\.\d+)?)\s*m(?:in)?s?$/))) return Math.round(Number(m[1]));
+  if ((m = t.match(/^(\d+(?:\.\d+)?)\s*h?(?:ours?|rs?)?$/))) return Math.round(Number(m[1]) * 60);
+  return 0;
+}
+
+export async function addTime(fd: FormData) {
+  const { supabase } = await requireUser();
+  const project_id = uuid(str(fd, "project_id"));
+  const minutes = parseDuration(str(fd, "duration"));
+  if (!project_id || minutes <= 0 || minutes > 24 * 60) throw new Error("Enter time like 1.5 or 1:30");
+  check(await supabase.from("time_entries").insert({ project_id, minutes, date: optionalDate(fd, "date") ?? undefined, note: str(fd, "note").slice(0, 500) }));
+  refresh();
+}
+
+export async function deleteTime(id: string) {
+  const { supabase } = await requireUser();
+  if (!uuid(id)) return;
+  check(await supabase.from("time_entries").delete().eq("id", id).is("invoice_id", null));
+  refresh();
+}
+
+/** A draft invoice for the project's un-invoiced time at its hourly rate; the entries are marked as invoiced. */
+export async function invoiceTime(projectId: string) {
+  const { supabase, userId } = await requireUser();
+  if (!uuid(projectId)) return;
+  await stopRunning(supabase);
+  const project = must(await supabase.from("projects").select("id, name, client_id, hourly_rate").eq("id", projectId).maybeSingle());
+  const { data: entries } = await supabase.from("time_entries").select("id, date, minutes, note").eq("project_id", projectId).is("invoice_id", null).gt("minutes", 0).order("date");
+  if (!entries?.length) throw new Error("No time to invoice");
+  const rate = Number(project.hourly_rate ?? 0);
+  const items: InvoiceItem[] = entries.map((e) => ({
+    description: `${project.name}: ${e.note || "time"} (${e.date.split("-").reverse().join("/")})`,
+    quantity: Math.round((e.minutes / 60) * 100) / 100,
+    unit_price: rate,
+  }));
+  const number = must(await supabase.rpc("take_invoice_number")) as string;
+  const { data: business } = await supabase.from("businesses").select("payment_terms_days").eq("owner_id", userId).maybeSingle();
+  const issue = new Date();
+  const invoice = must(
+    await supabase
+      .from("invoices")
+      .insert({
+        number,
+        client_id: project.client_id,
+        project_id: project.id,
+        issue_date: issue.toISOString().slice(0, 10),
+        due_date: new Date(issue.getTime() + (business?.payment_terms_days ?? 14) * 86_400_000).toISOString().slice(0, 10),
+        items,
+        total: Math.round(items.reduce((s, i) => s + i.quantity * i.unit_price, 0) * 100) / 100,
+      })
+      .select("id")
+      .single(),
+  );
+  check(await supabase.from("time_entries").update({ invoice_id: invoice.id }).in("id", entries.map((e) => e.id)));
+  refresh();
+  redirect(`/app/invoices/${invoice.id}`);
+}
+
+// ───────── receipts ─────────
+
+/** Links a receipt (already uploaded to the user's storage folder) to a line, replacing any old one. */
+export async function setReceipt(transactionId: string, path: string | null) {
+  const { supabase, userId } = await requireUser();
+  if (!uuid(transactionId) || (path && !path.startsWith(`${userId}/receipts/`))) return;
+  const { data: old } = await supabase.from("transactions").select("receipt_path").eq("id", transactionId).maybeSingle();
+  check(await supabase.from("transactions").update({ receipt_path: path }).eq("id", transactionId));
+  if (old?.receipt_path && old.receipt_path !== path) await supabase.storage.from("files").remove([old.receipt_path]);
+  refresh();
+}
+
+/** Start a timer from a project picker. */
+export async function startTimerFrom(fd: FormData) {
+  const id = uuid(str(fd, "project_id"));
+  if (id) await startTimer(id);
 }

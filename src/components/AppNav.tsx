@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import type { SectionDef } from "@/lib/sections";
+import { SectionNav } from "./SectionNav";
 
 const ICONS: Record<string, string> = {
   home: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z",
@@ -27,7 +29,15 @@ const off = "text-muted hover:bg-white/70 hover:text-ink";
 export type NavClient = { id: string; name: string; status: "lead" | "active" | "past"; owed: number };
 
 /** The sidebar: the overview (with jump links to its sections) and the client list, which is the CRM. */
-export function AppNav({ clients }: { clients: NavClient[] }) {
+export function AppNav({
+  clients,
+  overview,
+  client,
+}: {
+  clients: NavClient[];
+  overview: { sections: SectionDef[]; hidden: string[] };
+  client: { sections: SectionDef[]; hidden: string[] };
+}) {
   const path = usePathname();
   const [q, setQ] = useState("");
   const [showPast, setShowPast] = useState(false);
@@ -45,15 +55,9 @@ export function AppNav({ clients }: { clients: NavClient[] }) {
         <Link href="/app" className={`${item} ${path === "/app" ? on : off}`}>
           <Icon name="home" className={`size-4 ${path === "/app" ? "text-brand" : ""}`} /> Overview
         </Link>
-        {[
-          ["#invoices", "Invoices", "invoices"],
-          ["#money", "Money in & out", "money"],
-          ["#tax", "Tax", "tax"],
-        ].map(([hash, label, icon]) => (
-          <Link key={hash} href={`/app${hash}`} className={`${item} ${off}`}>
-            <Icon name={icon} /> {label}
-          </Link>
-        ))}
+        <div className="pl-2">
+          <SectionNav scope="overview" sections={overview.sections} hidden={overview.hidden} base="/app" onPage={path === "/app"} />
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col">
@@ -80,10 +84,17 @@ export function AppNav({ clients }: { clients: NavClient[] }) {
                 {list.map((c) => {
                   const active = path === `/app/clients/${c.id}`;
                   return (
-                    <Link key={c.id} href={`/app/clients/${c.id}`} className={`${item} md:py-1 ${active ? on : off}`}>
-                      <span className="truncate">{c.name}</span>
-                      {c.owed > 0 && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-warn" title="Has unpaid invoices" />}
-                    </Link>
+                    <div key={c.id}>
+                      <Link href={`/app/clients/${c.id}`} className={`${item} md:py-1 ${active ? on : off}`}>
+                        <span className="truncate">{c.name}</span>
+                        {c.owed > 0 && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-warn" title="Has unpaid invoices" />}
+                      </Link>
+                      {active && (
+                        <div className="mt-0.5 mb-1 pl-2">
+                          <SectionNav scope="client" sections={client.sections} hidden={client.hidden} onPage />
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>

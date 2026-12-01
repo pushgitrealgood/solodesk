@@ -6,8 +6,10 @@ import { AutoCheck, Submit } from "@/components/ui";
 import { date, money, relDays } from "@/lib/format";
 import { getPortalClient, isUnlocked } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/server";
-import type { Invoice, Message, Project, Task } from "@/lib/types";
-import { clientMessage, clientToggleTask, lock } from "./actions";
+import { PortalProof } from "./PortalProof";
+import { QuoteDocument } from "@/components/InvoiceDocument";
+import type { Invoice, Message, Project, Proof, Quote, Task } from "@/lib/types";
+import { clientMessage, clientToggleTask, lock, respondQuote } from "./actions";
 import { PinForm } from "./PinForm";
 
 export const metadata: Metadata = { title: "Your projects", robots: { index: false, follow: false } };
@@ -17,7 +19,11 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
   const client = await getPortalClient(key);
   if (!client) notFound();
   const db = createAdminClient();
-  const { data: business } = await db.from("businesses").select("name, email, payment_details").eq("owner_id", client.owner_id).maybeSingle();
+  const { data: business } = await db
+    .from("businesses")
+    .select("name, your_name, address, email, phone, payment_details")
+    .eq("owner_id", client.owner_id)
+    .maybeSingle();
   const from = business?.name || "your designer";
 
   if (!(await isUnlocked(client))) {
@@ -43,12 +49,16 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
     .order("due", { nullsFirst: false })
     .returns<Project[]>();
   const ids = (projects ?? []).map((p) => p.id);
-  const [{ data: tasks }, { data: messages }, { data: invoices }] = await Promise.all([
+  const [{ data: tasks }, { data: messages }, { data: invoices }, { data: proofs }, { data: quotes }] = await Promise.all([
     db.from("tasks").select("*").in("project_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).eq("visible_to_client", true).order("done").order("position").returns<Task[]>(),
     db.from("messages").select("*").in("project_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).order("created_at").returns<Message[]>(),
     db.from("invoices").select("*").eq("client_id", client.id).neq("status", "draft").order("issue_date", { ascending: false }).returns<Invoice[]>(),
+    db.from("proofs").select("*").in("project_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).order("version", { ascending: false }).returns<Proof[]>(),
+    db.from("quotes").select("*").eq("client_id", client.id).neq("status", "draft").order("created_at", { ascending: false }).returns<Quote[]>(),
   ]);
+  const openQuotes = (quotes ?? []).filter((q) => q.status === "sent");
   const today = new Date().toISOString().slice(0, 10);
+  const latestProof = (projectId: string) => (proofs ?? []).find((x) => x.project_id === projectId);
   const open = (projects ?? []).filter((p) => p.status !== "done");
   const done = (projects ?? []).filter((p) => p.status === "done");
 
@@ -63,6 +73,25 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
           <button className="text-sm text-muted hover:text-ink">Lock</button>
         </form>
       </header>
+
+      {openQuotes.map((q) => (
+        <section key={q.id} className="card space-y-4 border-brand/40">
+          <p className="text-sm font-semibold text-brand">A quote from {from} for you to look at</p>
+          <QuoteDocument quote={q} business={business} client={client} />
+          <form action={respondQuote.bind(null, key, q.id)} className="flex flex-wrap items-end gap-2 rounded-md bg-paper p-3">
+            <label className="min-w-48 flex-1">
+              <span className="label">Your name, to accept</span>
+              <input name="name" className="input" defaultValue={client.contact_name} autoComplete="name" />
+            </label>
+            <button name="decision" value="accepted" className="btn">
+              Accept quote
+            </button>
+            <button name="decision" value="declined" className="btn-quiet">
+              Decline
+            </button>
+          </form>
+        </section>
+      ))}
 
       {open.map((p) => {
         const theirs = (tasks ?? []).filter((t) => t.project_id === p.id && t.for_client);
@@ -90,6 +119,8 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
                 </ul>
               </div>
             )}
+
+            {latestProof(p.id) && <PortalProof portalKey={key} proof={latestProof(p.id)!} from={from} name={client.contact_name} />}
 
             {ours.length > 0 && (
               <div>
@@ -154,6 +185,16 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
             </div>
           )}
         </section>
+      )}
+
+      {(quotes ?? []).some((q) => q.status !== "sent") && (
+        <p className="text-sm text-muted">
+          Quotes:{" "}
+          {(quotes ?? [])
+            .filter((q) => q.status !== "sent")
+            .map((q) => `${q.number} ${q.title} (${q.status})`)
+            .join(", ")}
+        </p>
       )}
 
       {done.length > 0 && (

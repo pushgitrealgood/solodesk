@@ -11,6 +11,17 @@ export interface Business {
   payment_terms_days: number;
   student_loan_plan: "plan1" | "plan2" | "plan4" | "plan5" | "postgrad" | null;
   scottish_taxpayer: boolean;
+  prefs: Prefs;
+}
+
+/** Per-account layout: the order of each page's sections and which are hidden. */
+export interface SectionPrefs {
+  order?: string[];
+  hidden?: string[];
+}
+export interface Prefs {
+  overview?: SectionPrefs;
+  client?: SectionPrefs;
 }
 
 export type ClientStatus = "lead" | "active" | "past";
@@ -43,12 +54,14 @@ export interface Project {
   quote: number | null;
   notes: string;
   shared: boolean;
+  hourly_rate: number | null;
   created_at: string;
 }
 
 export interface Task {
   id: string;
-  project_id: string;
+  project_id: string | null;
+  client_id: string | null;
   title: string;
   done: boolean;
   due: string | null;
@@ -96,6 +109,52 @@ export interface Transaction {
   description: string;
   client_id: string | null;
   project_id: string | null;
+  invoice_id: string | null;
+  receipt_path: string | null;
+}
+
+export type ProofStatus = "waiting" | "approved" | "changes";
+export interface Proof {
+  id: string;
+  project_id: string;
+  version: number;
+  title: string;
+  url: string | null;
+  file_path: string | null;
+  file_type: string | null;
+  note: string;
+  status: ProofStatus;
+  client_comment: string;
+  responded_by: string;
+  responded_at: string | null;
+  created_at: string;
+}
+
+export type QuoteStatus = "draft" | "sent" | "accepted" | "declined";
+export interface Quote {
+  id: string;
+  client_id: string;
+  project_id: string | null;
+  number: string;
+  title: string;
+  items: InvoiceItem[];
+  total: number;
+  deposit_percent: number;
+  notes: string;
+  status: QuoteStatus;
+  valid_until: string | null;
+  accepted_by: string;
+  responded_at: string | null;
+  created_at: string;
+}
+
+export interface TimeEntry {
+  id: string;
+  project_id: string;
+  date: string;
+  minutes: number;
+  note: string;
+  running_since: string | null;
   invoice_id: string | null;
 }
 
