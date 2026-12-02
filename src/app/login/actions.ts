@@ -23,6 +23,21 @@ export async function sendLink(_prev: LoginState | null, fd: FormData): Promise<
   return { sent: email };
 }
 
+/** Google sign-in is switched on (Supabase has the Google keys, and GOOGLE_SIGN_IN=on is set so the button shows). */
+export const googleReady = async () => process.env.GOOGLE_SIGN_IN === "on";
+
+/** "Continue with Google": off to Google, back through /auth/callback (same as the email link). New Google users get an account. */
+export async function signInWithGoogle() {
+  if (!(await googleReady())) redirect("/login");
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${await siteUrl()}/auth/callback`, queryParams: { prompt: "select_account" } },
+  });
+  if (error || !data.url) redirect("/login?error=google");
+  redirect(data.url);
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
