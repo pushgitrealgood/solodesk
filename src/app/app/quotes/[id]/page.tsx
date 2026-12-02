@@ -11,7 +11,7 @@ import { sendQuoteEmail } from "../../email-actions";
 import { BackLink } from "@/components/BackLink";
 import { SendPanel } from "@/components/SendPanel";
 import { emailReady } from "@/lib/email";
-import { siteUrl } from "@/lib/site";
+import { baseUrlFor } from "@/lib/whitelabel";
 
 export const metadata = { title: "Quote" };
 
@@ -73,7 +73,7 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
           clientName={client?.contact_name || client?.name || "the client"}
           clientEmail={client?.email ?? ""}
           portalOn={!!client?.pin_hash}
-          link={`${await siteUrl()}/q/${quote.share_token}`}
+          link={`${await baseUrlFor(business)}/q/${quote.share_token}`}
           emailedAt={quote.emailed_at}
           viewedAt={quote.viewed_at}
           viewCount={quote.view_count}

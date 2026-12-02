@@ -23,12 +23,14 @@ export const emailText = ({ heading, lines, button }: { heading: string; lines: 
   [heading, "", ...lines, ...(button ? ["", `${button.label}: ${button.href}`] : [])].join("\n");
 
 /** Sends through Resend. From shows your business name ("Becky Moss Design via DeskPop"); replies go to your email. */
-export async function sendEmail({ to, subject, html, text, fromName, replyTo, brand = true }: { to: string; subject: string; html: string; text: string; fromName: string; replyTo?: string; brand?: boolean }) {
+/** `fromAddress` (with the domain-capable key) sends from a business's own verified domain (Pro). */
+export async function sendEmail({ to, subject, html, text, fromName, replyTo, brand = true, fromAddress }: { to: string; subject: string; html: string; text: string; fromName: string; replyTo?: string; brand?: boolean; fromAddress?: string }) {
   if (!emailReady()) return { ok: false as const, error: "Email isn't set up yet" };
-  const from = `${fromName.replace(/[<>"]/g, "")}${brand ? " via DeskPop" : ""} <${process.env.EMAIL_FROM}>`;
+  const own = !!(fromAddress && process.env.RESEND_ADMIN_KEY);
+  const from = `${fromName.replace(/[<>"]/g, "")}${brand && !own ? " via DeskPop" : ""} <${own ? fromAddress : process.env.EMAIL_FROM}>`;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${own ? process.env.RESEND_ADMIN_KEY : process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from, to: [to], subject, html, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
   });
   const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };

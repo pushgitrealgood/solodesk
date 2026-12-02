@@ -9,6 +9,9 @@ import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
 import { ChasersToggle } from "@/components/AccountExtras";
 import { ConfirmSubmit, CopyButton } from "@/components/ui";
 import { emailReady } from "@/lib/email";
+import { can } from "@/lib/plans";
+import { PORTAL_TARGET, whiteLabelReady } from "@/lib/whitelabel";
+import { WhiteLabel } from "@/components/WhiteLabel";
 import { siteUrl } from "@/lib/site";
 import { stripe, stripeReady } from "@/lib/stripe";
 import { connectStripe, newCalendarLink, refreshStripe, saveBusiness, saveMenu } from "../actions";
@@ -43,6 +46,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
           <span className="label">Logo</span>
           <LogoUpload userId={userId} url={b?.logo_url ?? null} name={b?.name ?? ""} />
         </div>
+        {can(b, "white_label") && (
+          <label className="sm:col-span-2">
+            <span className="label">Brand colour (client pages, invoices and quotes)</span>
+            <span className="flex items-center gap-2">
+              <input type="color" name="brand_color" defaultValue={b?.brand_color ?? "#e8590c"} className="h-9 w-14 cursor-pointer rounded border border-edge" />
+              <span className="text-xs text-muted">Leave as orange to use DeskPop&apos;s colour.</span>
+            </span>
+          </label>
+        )}
         <Field name="name" label="Business name" value={b?.name} placeholder="e.g. Becky Moss Design" />
         <Field name="your_name" label="Your name" value={b?.your_name} />
         <Field name="email" label="Email on invoices" value={b?.email || email} type="email" />
@@ -175,6 +187,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
           </div>
         </div>
       )}
+    </section>
+
+    <section className="card space-y-3">
+      <h2 className="h2">Your own addresses</h2>
+      <WhiteLabel b={b} ready={whiteLabelReady()} allowed={can(b, "white_label")} portalTarget={PORTAL_TARGET} />
     </section>
 
     <section className="card space-y-3">

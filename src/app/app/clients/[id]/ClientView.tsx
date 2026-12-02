@@ -11,7 +11,7 @@ import { projectPrice } from "@/lib/pricing";
 import { AutoSelect, ConfirmSubmit, CopyButton, Submit } from "@/components/ui";
 import { date, hm, money, money0 } from "@/lib/format";
 import { isLocked } from "@/lib/portal";
-import { siteUrl } from "@/lib/site";
+import { baseUrlFor } from "@/lib/whitelabel";
 import { requireUser } from "@/lib/supabase/server";
 import { forOptions, forValue } from "@/lib/forOptions";
 import { CLIENT_SECTIONS, CLIENT_SLUG, CLIENT_TAB_BLOCKS } from "@/lib/sections";
@@ -69,7 +69,8 @@ export async function ClientView({ id, section }: { id: string; section: string 
   const sorted = [...(projects ?? [])].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (a.due ?? "9").localeCompare(b.due ?? "9"));
   const openCount = sorted.filter((p) => ["enquiry", "quoted", "active"].includes(p.status)).length;
   const forOpts = forOptions([client], sorted);
-  const portalUrl = `${await siteUrl()}/p/${client.portal_key}`;
+  const { data: biz } = await supabase.from("businesses").select("plan, plan_status, portal_domain, portal_domain_status").eq("owner_id", userId).maybeSingle();
+  const portalUrl = `${await baseUrlFor(biz)}/p/${client.portal_key}`;
 
   const sentQuotes = (quotes ?? []).filter((q) => q.status === "sent").length;
   const quoteMeta = quotes?.length ? [sentQuotes && `${sentQuotes} awaiting reply`, `${(quotes ?? []).filter((q) => q.status === "accepted").length} accepted`].filter(Boolean).join(" · ") : "None yet";

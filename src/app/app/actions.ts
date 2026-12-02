@@ -57,6 +57,7 @@ export async function saveBusiness(fd: FormData) {
       student_loan_plan: ["plan1", "plan2", "plan4", "plan5", "postgrad"].includes(plan) ? plan : null,
       scottish_taxpayer: fd.get("scottish_taxpayer") === "on",
       business_type: str(fd, "business_type") === "limited" ? "limited" : "sole_trader",
+      ...(/^#[0-9a-fA-F]{6}$/.test(str(fd, "brand_color")) ? { brand_color: str(fd, "brand_color") } : fd.has("brand_color") ? { brand_color: null } : {}),
       year_end_month: Math.min(12, Math.max(1, Math.floor(Number(str(fd, "year_end_month")) || 3))),
     }),
   );
@@ -972,4 +973,114 @@ export async function getActivity() {
   const [activity, { data }] = await Promise.all([loadActivity(supabase), supabase.from("businesses").select("prefs").eq("owner_id", userId).maybeSingle()]);
   const prefs = (data?.prefs ?? {}) as { seen_at?: string; cleared_at?: string };
   return { items: activity.items, due: activity.due, seenAt: prefs.seen_at ?? null, clearedAt: prefs.cleared_at ?? null };
+}
+
+// ───────── recurring invoices ─────────
+
+/** Make an invoice repeat (it becomes the template; copies are made on the next date and every period after). */
+export async function setRepeat(fd: FormData) {
+  const { supabase, userId } = await requireUser();
+  const id = uuid(str(fd, "id"));
+  if (!id) return;
+  const repeat = str(fd, "repeat");
+  if (repeat !== "none" && !can(await planRow(supabase, userId), "recurring")) redirect("/app/billing?limit=recurring");
+  const valid = ["none", "weekly", "monthly", "quarterly", "yearly"].includes(repeat) ? repeat : "none";
+  check(
+    await supabase
+      .from("invoices")
+      .update(
+        valid === "none"
+          ? { repeat: "none", repeat_next: null, repeat_until: null, repeat_email: false }
+          : { repeat: valid, repeat_next: optionalDate(fd, "repeat_next"), repeat_until: optionalDate(fd, "repeat_until"), repeat_email: fd.get("repeat_email") === "on" },
+      )
+      .eq("id", id),
+  );
+  refresh();
+}
+
+// ───────── late-payment interest ─────────
+
+/** Adds statutory interest and the fixed compensation to an overdue invoice (once). */
+export async function addLateFee(id: string) {
+  const { supabase, userId } = await requireUser();
+  if (!uuid(id)) return;
+  if (!can(await planRow(supabase, userId), "late_fees")) redirect("/app/billing?limit=latefees");
+  const { lateFee } = await import("@/lib/latefee");
+  const { data: inv } = await supabase.from("invoices").select("items, total, due_date, status, late_fee_added").eq("id", id).maybeSingle();
+  if (!inv || inv.status !== "sent" || inv.late_fee_added) return;
+  const base = Number(inv.total);
+  const f = lateFee(base, inv.due_date);
+  if (f.days <= 0) return;
+  const items = [
+    ...(inv.items as InvoiceItem[]),
+    { description: `Late payment interest: ${f.rate}% a year on £${base.toFixed(2)} for ${f.days} days (Late Payment of Commercial Debts Act)`, quantity: 1, unit_price: f.interest },
+    { description: "Fixed late payment compensation", quantity: 1, unit_price: f.fixed },
+  ];
+  check(await supabase.from("invoices").update({ items, total: Math.round((base + f.total) * 100) / 100, late_fee_added: true }).eq("id", id));
+  refresh();
+}
+
+// ───────── storage ─────────
+
+/** Space used and allowed (bytes), checked before every upload. */
+export async function storageAllowance() {
+  const { supabase, userId } = await requireUser();
+  const { currentPlan, STORAGE_LIMIT } = await import("@/lib/plans");
+  const [{ data: used }, row] = await Promise.all([supabase.rpc("storage_used", { owner: userId }), planRow(supabase, userId)]);
+  return { used: Number(used ?? 0), limit: STORAGE_LIMIT[currentPlan(row)] };
+}
+
+// ───────── white label ─────────
+
+async function whiteLabelOwner() {
+  const { supabase, userId } = await requireUser();
+  if (!can(await planRow(supabase, userId), "white_label")) redirect("/app/billing?limit=whitelabel");
+  const { createAdminClient } = await import("@/lib/supabase/server");
+  return { userId, admin: createAdminClient() };
+}
+
+export async function startSendDomainAction(fd: FormData) {
+  const { userId, admin } = await whiteLabelOwner();
+  const { startSendDomain } = await import("@/lib/whitelabel");
+  await startSendDomain(admin, userId, str(fd, "domain"), str(fd, "from").toLowerCase() || "invoices");
+  refresh();
+}
+
+export async function checkSendDomainAction() {
+  const { userId, admin } = await whiteLabelOwner();
+  const { checkSendDomain } = await import("@/lib/whitelabel");
+  const { data } = await admin.from("businesses").select("send_domain_id").eq("owner_id", userId).maybeSingle();
+  if (data?.send_domain_id) await checkSendDomain(admin, userId, data.send_domain_id);
+  refresh();
+}
+
+export async function removeSendDomainAction() {
+  const { userId, admin } = await whiteLabelOwner();
+  const { removeSendDomain } = await import("@/lib/whitelabel");
+  const { data } = await admin.from("businesses").select("send_domain_id").eq("owner_id", userId).maybeSingle();
+  await removeSendDomain(admin, userId, data?.send_domain_id ?? null);
+  refresh();
+}
+
+export async function startPortalDomainAction(fd: FormData) {
+  const { userId, admin } = await whiteLabelOwner();
+  const { startPortalDomain } = await import("@/lib/whitelabel");
+  await startPortalDomain(admin, userId, str(fd, "host"));
+  refresh();
+}
+
+export async function checkPortalDomainAction() {
+  const { userId, admin } = await whiteLabelOwner();
+  const { checkPortalDomain } = await import("@/lib/whitelabel");
+  const { data } = await admin.from("businesses").select("portal_domain").eq("owner_id", userId).maybeSingle();
+  if (data?.portal_domain) await checkPortalDomain(admin, userId, data.portal_domain);
+  refresh();
+}
+
+export async function removePortalDomainAction() {
+  const { userId, admin } = await whiteLabelOwner();
+  const { removePortalDomain } = await import("@/lib/whitelabel");
+  const { data } = await admin.from("businesses").select("portal_domain").eq("owner_id", userId).maybeSingle();
+  await removePortalDomain(admin, userId, data?.portal_domain ?? null);
+  refresh();
 }

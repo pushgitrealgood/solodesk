@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { setLogo } from "@/app/app/actions";
+import { setLogo, storageAllowance } from "@/app/app/actions";
 import { createClient } from "@/lib/supabase/client";
 import { BusinessMark } from "./BusinessMark";
 
@@ -33,6 +33,8 @@ export function LogoUpload({ userId, url, name }: { userId: string; url: string 
           setError("");
           start(async () => {
             if (file.size > 2 * 1024 * 1024) return setError("Up to 2 MB, please");
+            const { used, limit } = await storageAllowance();
+            if (used + file.size > limit) return setError("Your plan's storage is full");
             const ext = (file.name.split(".").pop() ?? "png").toLowerCase().replace(/[^a-z]/g, "");
             const path = `${userId}/logo-${crypto.randomUUID()}.${ext}`;
             const supabase = createClient();

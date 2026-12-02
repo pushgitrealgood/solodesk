@@ -3,7 +3,10 @@ import { Submit } from "@/components/ui";
 import { date } from "@/lib/format";
 import { currentPlan, PLANS, priceEnv, TRIAL_DAYS, type PlanId } from "@/lib/plans";
 import { requireUser } from "@/lib/supabase/server";
+import { storageAllowance } from "../actions";
 import { openBillingPortal, startCheckout } from "../billing-actions";
+
+const fmtBytes = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${Math.round(n / 1024 ** 2)} MB` : `${Math.max(0, Math.round(n / 1024))} KB`);
 
 export const metadata = { title: "Plan & billing" };
 
@@ -14,6 +17,10 @@ const LIMIT_NOTE: Record<string, string> = {
   calendar: "The calendar feed is on the Solo plan.",
   export: "Export for your accountant is on the Solo plan.",
   payments: "Card payments are on the Pro plan.",
+  recurring: "Recurring invoices are on the Solo plan.",
+  latefees: "Adding late-payment interest is on the Solo plan.",
+  whitelabel: "Your own email and client-page addresses are on the Pro plan.",
+  storage: "You've used your plan's storage. Upgrade for more space, or delete old files.",
 };
 
 export default async function BillingPage({ searchParams }: PageProps<"/app/billing">) {
@@ -23,6 +30,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
   const plan = currentPlan(biz);
   const live = !!process.env.STRIPE_SECRET_KEY;
   const limit = typeof sp.limit === "string" ? LIMIT_NOTE[sp.limit] : null;
+  const storage = await storageAllowance();
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -105,6 +113,18 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
             </section>
           );
         })}
+      </div>
+      <div className="max-w-md space-y-1 text-sm">
+        <p className="flex justify-between">
+          <span className="font-medium">Storage</span>
+          <span className="text-muted">
+            {fmtBytes(storage.used)} of {fmtBytes(storage.limit)}
+          </span>
+        </p>
+        <div className="h-2 overflow-hidden rounded-full bg-line">
+          <div className={`h-full ${storage.used / storage.limit > 0.9 ? "bg-bad" : "bg-go"}`} style={{ width: `${Math.min(100, (storage.used / storage.limit) * 100)}%` }} />
+        </div>
+        <p className="text-xs text-muted">Approvals, receipts and your logo.</p>
       </div>
       <p className="text-xs text-muted">Prices include no VAT yet. Cancel any time from Manage billing; you keep everything on Free.</p>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { addProof, setReceipt } from "@/app/app/actions";
+import { addProof, setReceipt, storageAllowance } from "@/app/app/actions";
 import { createClient } from "@/lib/supabase/client";
 
 const MAX_MB = 25;
@@ -9,6 +9,8 @@ const MAX_MB = 25;
 /** Uploads straight from the browser to the user's own folder in storage (no server size limits). */
 async function upload(userId: string, folder: "proofs" | "receipts", file: File) {
   if (file.size > MAX_MB * 1024 * 1024) throw new Error(`Files up to ${MAX_MB} MB`);
+  const { used, limit } = await storageAllowance();
+  if (used + file.size > limit) throw new Error(`Your plan's storage is full (${Math.round(limit / 1024 ** 2)} MB). Upgrade in Account → Plan & billing, or delete old files.`);
   const safe = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-").slice(-60);
   const path = `${userId}/${folder}/${crypto.randomUUID()}-${safe}`;
   const { error } = await createClient().storage.from("files").upload(path, file, { contentType: file.type || undefined });

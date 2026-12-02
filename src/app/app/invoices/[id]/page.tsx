@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { BackLink } from "@/components/BackLink";
+import { InvoiceExtras } from "@/components/InvoiceExtras";
+import { can } from "@/lib/plans";
 import { SendPanel } from "@/components/SendPanel";
 import { emailReady } from "@/lib/email";
-import { siteUrl } from "@/lib/site";
+import { baseUrlFor } from "@/lib/whitelabel";
 import { sendInvoiceEmail } from "../../email-actions";
 import { notFound } from "next/navigation";
 import { InvoiceBadge } from "@/components/badges";
@@ -24,6 +26,7 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
     supabase.from("projects").select("id, name, client_id").order("created_at", { ascending: false }),
   ]);
   const client = clients?.find((c) => c.id === invoice.client_id);
+  const { count: copies } = await supabase.from("invoices").select("id", { count: "exact", head: true }).eq("repeat_of", invoice.id);
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -62,11 +65,13 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
         clientName={client?.contact_name || client?.name || "the client"}
         clientEmail={client?.email ?? ""}
         portalOn={!!client?.pin_hash}
-        link={`${await siteUrl()}/i/${invoice.share_token}`}
+        link={`${await baseUrlFor(business)}/i/${invoice.share_token}`}
         emailedAt={invoice.emailed_at}
         viewedAt={invoice.viewed_at}
         viewCount={invoice.view_count}
       />
+
+      <InvoiceExtras invoice={invoice} copies={copies ?? 0} today={today} canRepeat={can(business, "recurring")} canLate={can(business, "late_fees")} />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <form action={saveInvoice} className="no-print card h-fit space-y-4 lg:col-span-2">

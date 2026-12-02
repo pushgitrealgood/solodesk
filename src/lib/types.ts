@@ -22,6 +22,14 @@ export interface Business {
   plan_renews_at: string | null;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
+  brand_color: string | null;
+  send_domain: string | null;
+  send_domain_id: string | null;
+  send_domain_status: string;
+  send_domain_records: { record: string; type: string; name: string; value: string; priority?: number; status: string }[];
+  send_from: string;
+  portal_domain: string | null;
+  portal_domain_status: string;
   /** A company's financial year ends at the end of this month (1–12). */
   year_end_month: number;
   prefs: Prefs;
@@ -126,6 +134,12 @@ export interface Invoice {
   viewed_at: string | null;
   view_count: number;
   chasers_sent: number;
+  repeat: "none" | "weekly" | "monthly" | "quarterly" | "yearly";
+  repeat_next: string | null;
+  repeat_until: string | null;
+  repeat_email: boolean;
+  repeat_of: string | null;
+  late_fee_added: boolean;
 }
 
 export interface Transaction {

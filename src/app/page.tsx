@@ -5,7 +5,7 @@ import { PLANS, TRIAL_DAYS, type PlanId } from "@/lib/plans";
 const FEATURES = [
   { title: "A page per client", text: "Projects, to-dos, approvals, time, invoices and money for each client, all on their page. No spreadsheets, no lost emails." },
   { title: "A private page for your clients", text: "Clients open it with a PIN to follow progress, approve designs or website changes, accept quotes and see invoices." },
-  { title: "Quotes and invoices in a minute", text: "Send a quote they accept online, invoice the agreed price, line items or hours logged, and get paid by card." },
+  { title: "Quotes and invoices in a minute", text: "Quotes they accept online, invoices for the agreed price, line items or hours, repeat invoices for retainers, polite reminders, and card payments." },
   { title: "Approvals without the email chains", text: "Share a Figma link, a website or a PDF. Clients approve or list changes, and you tick them off as you go." },
   { title: "Money in, money out", text: "Log spending in one line or import a bank statement, snap receipts, and see your profit month by month." },
   { title: "Self Assessment, box by box", text: "Your figures laid out for the self-employment pages, the tax and NI to put aside, payment dates, and VAT and MTD checks. Limited company? Corporation Tax too." },
@@ -16,6 +16,8 @@ const FAQ = [
   { q: "Is it accounting software?", a: "It covers what most sole traders need: invoices, money in and out, receipts and your Self Assessment figures. When it's time to file, export everything for your accountant in one click." },
   { q: "How do clients see their page?", a: "Each client gets a private link and a PIN you choose. They can follow their projects, approve work, accept quotes and see invoices, without making an account." },
   { q: "Can clients pay by card?", a: "Yes, on Pro. Connect your own Stripe account and invoices get a Pay now button; they're marked paid when the money arrives." },
+  { q: "Can it use my own branding?", a: "Yes. Add your logo on any plan. On Pro, emails come from your own address, client pages live on your own web address, and they use your brand colour, with no DeskPop branding." },
+  { q: "What about late payers?", a: "DeskPop sends polite reminders when an invoice is overdue, and for business clients adds statutory late-payment interest and compensation in one click." },
   { q: "Is my data safe?", a: "Your data is stored in the UK (London), each account can only ever see its own records, and client pages are protected by a PIN with lockouts." },
 ];
 
