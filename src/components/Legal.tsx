@@ -2,11 +2,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "./Logo";
 
-/** Who runs DeskPop: fill these in before launch (they appear on Terms, Privacy and Cookies). */
+/** Who runs DeskPop (shown on Terms, Privacy and Cookies). Override with NEXT_PUBLIC_LEGAL_* env vars. */
 export const OPERATOR = {
-  name: process.env.NEXT_PUBLIC_LEGAL_NAME ?? "[Your legal name or company name]",
-  address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS ?? "[Registered or trading address]",
-  ico: process.env.NEXT_PUBLIC_ICO_NUMBER ?? "[ICO registration number]",
+  name: process.env.NEXT_PUBLIC_LEGAL_NAME || "James Lupton, trading as DeskPop",
+  /** Shown only once set (a virtual office address is fine). */
+  address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS || "",
+  /** Shown only once registered with the ICO. */
+  ico: process.env.NEXT_PUBLIC_ICO_NUMBER || "",
   email: process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "hello@deskpop.co.uk",
 };
 export const LEGAL_UPDATED = "2 December 2026";

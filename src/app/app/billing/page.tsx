@@ -1,4 +1,5 @@
 import { AccountTabs } from "@/components/AccountTabs";
+import { PlanPoints } from "@/components/PlanPoints";
 import { Submit } from "@/components/ui";
 import { date } from "@/lib/format";
 import { currentPlan, PLANS, priceEnv, TRIAL_DAYS, type PlanId } from "@/lib/plans";
@@ -70,14 +71,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
                 <span className="text-sm text-muted">{p.monthly ? " a month" : " forever"}</span>
               </p>
               {p.yearly > 0 && <p className="text-xs text-muted">or £{p.yearly} a year (2 months free)</p>}
-              <ul className="mt-4 flex-1 space-y-1.5 text-sm">
-                {p.points.map((pt) => (
-                  <li key={pt} className="flex gap-2">
-                    <span className="text-good">✓</span>
-                    {pt}
-                  </li>
-                ))}
-              </ul>
+              <PlanPoints points={p.points} className="mt-4 flex-1" />
               <div className="mt-5 space-y-2">
                 {isCurrent ? (
                   <p className="rounded-md bg-paper py-2 text-center text-sm font-medium">Your plan</p>

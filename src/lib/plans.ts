@@ -5,14 +5,24 @@
 export type PlanId = "free" | "solo" | "pro";
 export type Feature = "unlimited_clients" | "client_pages" | "email" | "calendar" | "export" | "recurring" | "late_fees" | "card_payments" | "white_label";
 
-export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: number; blurb: string; features: Feature[]; points: string[] }> = {
+/** A line on a plan card; `more` opens underneath when clicked, to say what it really means. */
+export type PlanPoint = { text: string; more?: string };
+
+export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: number; blurb: string; features: Feature[]; points: PlanPoint[] }> = {
   free: {
     name: "Free",
     monthly: 0,
     yearly: 0,
     blurb: "Try it with your first few clients",
     features: [],
-    points: ["Up to 3 active clients", "Projects, to-dos, diary and time", "Invoices and quotes (print / PDF, private links)", "Money in and out, Self Assessment or Corporation Tax", "A client page for 1 client", "250 MB for files and receipts"],
+    points: [
+      { text: "Up to 3 active clients", more: "Move finished clients to Past to make room. Nothing is deleted." },
+      { text: "Projects, to-dos, diary and time", more: "Projects priced fixed, by line item or by the hour, to-dos with due dates, a diary of everything due, and a timer you can invoice from." },
+      { text: "Invoices and quotes", more: "Print or save as PDF, or send a private link. Clients accept quotes online, which can create the project and a deposit invoice." },
+      { text: "Money in and out, Self Assessment or Corporation Tax", more: "Log spending in one line or import a bank statement, add receipts, and see the tax and NI to put aside, box by box." },
+      { text: "A client page for 1 client", more: "A private page, opened with a PIN, where the client follows their projects, approves work and sees invoices." },
+      { text: "250 MB for files and receipts" },
+    ],
   },
   solo: {
     name: "Solo",
@@ -21,13 +31,16 @@ export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: numb
     blurb: "Everything a sole trader needs",
     features: ["unlimited_clients", "client_pages", "email", "calendar", "export", "recurring", "late_fees"],
     points: [
-      "Unlimited clients and client pages",
-      "Approvals with change checklists",
-      "Email invoices, quotes and approvals",
-      "Recurring invoices and automatic overdue reminders",
-      "Late-payment interest in one click",
-      "Calendar feed and export for your accountant",
-      "5 GB for files and receipts",
+      { text: "Unlimited clients and client pages" },
+      {
+        text: "Approvals with change checklists",
+        more: "Share a design (Figma, image or PDF), a website or a document. Clients approve it or list changes, which become a checklist you tick off, and every version and reply stays in one conversation.",
+      },
+      { text: "Email invoices, quotes and approvals", more: "Sent from DeskPop with your business name, with replies going to you. You see when they're opened, and hear if an email bounces." },
+      { text: "Recurring invoices and automatic reminders", more: "Retainers invoice themselves weekly, monthly, quarterly or yearly. Overdue invoices get polite reminders 1, 7 and 14 days after the due date." },
+      { text: "Late-payment interest in one click", more: "For business clients: statutory interest (Bank of England base rate + 8%) and the fixed £40, £70 or £100 compensation, worked out for you." },
+      { text: "Calendar feed and export for your accountant", more: "Deadlines, to-dos and due invoices in Google, Apple or Outlook calendar. Export a tax year as spreadsheets plus every receipt in one zip." },
+      { text: "5 GB for files and receipts" },
     ],
   },
   pro: {
@@ -37,12 +50,22 @@ export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: numb
     blurb: "Get paid faster, your brand only",
     features: ["unlimited_clients", "client_pages", "email", "calendar", "export", "recurring", "late_fees", "card_payments", "white_label"],
     points: [
-      "Everything in Solo",
-      "Card payments: Pay now on invoices, marked paid automatically",
-      "Your own email address and client-page address",
-      "Your brand colour, no DeskPop branding",
-      "50 GB for files and receipts",
-      "Priority support",
+      { text: "Everything in Solo" },
+      {
+        text: "Card payments on invoices",
+        more: "Connect your own Stripe account and invoices get a Pay now button. Money goes straight to you (Stripe's usual fees) and the invoice is marked paid when it arrives.",
+      },
+      {
+        text: "Your own email address",
+        more: "Invoices and reminders come from you@yourbusiness.co.uk rather than DeskPop. Add the DNS records we show you once, and it switches on by itself.",
+      },
+      {
+        text: "Your own client-page address",
+        more: "Client pages, invoices and quotes live on an address like clients.yourbusiness.co.uk, with a secure certificate set up for you. One DNS record and it's done.",
+      },
+      { text: "Your brand colour, no DeskPop branding", more: "Client pages, shared invoices and emails use your logo and colour, with no \"via DeskPop\" anywhere." },
+      { text: "50 GB for files and receipts" },
+      { text: "Priority support", more: "Your emails go to the front of the queue." },
     ],
   },
 };

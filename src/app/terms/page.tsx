@@ -7,7 +7,8 @@ export default function Terms() {
   return (
     <LegalPage title="Terms of service">
       <p>
-        These terms are between you and {OPERATOR.name} ({OPERATOR.address}), who runs DeskPop. By creating an account you agree to them. DeskPop is for
+        These terms are between you and {OPERATOR.name}
+        {OPERATOR.address && ` (${OPERATOR.address})`}, who runs DeskPop. By creating an account you agree to them. DeskPop is for
         businesses, including sole traders, not for personal or household use.
       </p>
 

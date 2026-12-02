@@ -7,8 +7,9 @@ export default function Privacy() {
   return (
     <LegalPage title="Privacy policy">
       <p>
-        This policy explains how DeskPop (&ldquo;we&rdquo;, &ldquo;us&rdquo;) handles personal data. DeskPop is run by {OPERATOR.name}, {OPERATOR.address}. We are
-        registered with the Information Commissioner&apos;s Office (registration number {OPERATOR.ico}). Questions: <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a>.
+        This policy explains how DeskPop (&ldquo;we&rdquo;, &ldquo;us&rdquo;) handles personal data. DeskPop is run by {OPERATOR.name}
+        {OPERATOR.address && `, ${OPERATOR.address}`}.{" "}
+        {OPERATOR.ico && <>We are registered with the Information Commissioner&apos;s Office (registration number {OPERATOR.ico}). </>}Questions: <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a>.
       </p>
 
       <h2>Two kinds of data</h2>

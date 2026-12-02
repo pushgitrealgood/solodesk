@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { PlanPoints } from "@/components/PlanPoints";
 import { LegalFooter } from "@/components/Legal";
 import { Logo, LogoMark } from "@/components/Logo";
+import { Showcase } from "@/components/Showcase";
 import { PLANS, TRIAL_DAYS, type PlanId } from "@/lib/plans";
 
 const FEATURES = [
@@ -77,6 +79,13 @@ export default function Landing() {
         </div>
       </section>
 
+      <section className="border-t border-line bg-paper px-4 py-14" aria-labelledby="tour">
+        <h2 id="tour" className="mx-auto mb-10 max-w-5xl text-2xl font-semibold tracking-tight">
+          See how it works
+        </h2>
+        <Showcase />
+      </section>
+
       <section className="border-y border-line bg-paper px-4 py-14" aria-labelledby="pricing">
         <div className="mx-auto max-w-5xl">
           <h2 id="pricing" className="text-2xl font-semibold tracking-tight">Simple pricing</h2>
@@ -90,14 +99,7 @@ export default function Landing() {
                   <span className="text-3xl font-semibold tracking-tight">£{PLANS[id].monthly}</span>
                   <span className="text-sm text-muted">{PLANS[id].monthly ? " a month" : " forever"}</span>
                 </p>
-                <ul className="mt-4 space-y-1.5 text-sm">
-                  {PLANS[id].points.map((pt) => (
-                    <li key={pt} className="flex gap-2">
-                      <span className="text-good">✓</span>
-                      {pt}
-                    </li>
-                  ))}
-                </ul>
+                <PlanPoints points={PLANS[id].points} className="mt-4" />
               </div>
             ))}
           </div>
