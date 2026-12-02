@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LegalFooter } from "@/components/Legal";
 import { Logo, LogoMark } from "@/components/Logo";
 import { PLANS, TRIAL_DAYS, type PlanId } from "@/lib/plans";
 
@@ -125,10 +126,7 @@ export default function Landing() {
 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
-      <footer className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 border-t border-line px-4 py-5 text-xs text-muted">
-        <span>For sole traders in the UK.</span>
-        <span>Tax figures are estimates to help you plan, not tax advice.</span>
-      </footer>
+      <LegalFooter />
     </div>
   );
 }

@@ -28,7 +28,17 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
       <Submit className="btn w-full" pendingText="Sending…">
         Email me a sign-in link
       </Submit>
-      <p className="text-center text-xs text-muted">New here? The same link creates your account.</p>
+      <p className="text-center text-xs text-muted">
+        New here? The same link creates your account, and you agree to our{" "}
+        <a href="/terms" className="underline hover:text-ink">
+          terms
+        </a>{" "}
+        and{" "}
+        <a href="/privacy" className="underline hover:text-ink">
+          privacy policy
+        </a>
+        .
+      </p>
     </form>
   );
 }
