@@ -15,6 +15,8 @@ export interface Business {
   business_type: "sole_trader" | "limited";
   calendar_token: string;
   email_chasers: boolean;
+  email_on: boolean;
+  chaser_days: number[];
   stripe_account_id: string | null;
   stripe_ready: boolean;
   plan: "free" | "solo" | "pro";

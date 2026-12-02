@@ -319,8 +319,12 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
             <p className="font-semibold">Your tax settings</p>
             <p className="text-muted">
               Limited company, year ending {cy.to.slice(5) === "03-31" ? "31 March" : `at the end of month ${business?.year_end_month}`}.{" "}
-              <Link href="/app/settings" className="link">
+              <Link href="/app/settings?tab=invoicing#tax-settings" className="link">
                 Change
+              </Link>
+              <span className="mx-1.5 text-edge">·</span>
+              <Link href="/app/export" className="link">
+                Export for your accountant
               </Link>
             </p>
           </div>
@@ -413,8 +417,12 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
               <p className="text-muted">
                 {plan ? `Student loan: ${STUDENT_LOAN_PLANS[plan].label}.` : "No student loan."}
                 {business?.scottish_taxpayer ? " Scottish taxpayer: Scottish bands differ, so income tax here is approximate." : ""}{" "}
-                <Link href="/app/settings" className="link">
+                <Link href="/app/settings?tab=invoicing#tax-settings" className="link">
                   Change
+                </Link>
+                <span className="mx-1.5 text-edge">·</span>
+                <Link href="/app/export" className="link">
+                  Export for your accountant
                 </Link>
               </p>
             </div>

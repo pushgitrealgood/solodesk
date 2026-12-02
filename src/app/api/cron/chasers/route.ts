@@ -4,17 +4,16 @@ import { can } from "@/lib/plans";
 import { emailInvoice } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 
-const DAYS = [1, 7, 14]; // reminders this many days after the due date
-
-/** Daily: polite reminders for overdue invoices, for businesses that turned chasers on (Account → Email). Needs CRON_SECRET. */
+/** Daily: overdue reminders, on the days after the due date each business chose (Account → Connections). Needs CRON_SECRET. */
 export async function POST(req: Request) {
   if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) return new NextResponse("Nope", { status: 401 });
   if (!emailReady()) return NextResponse.json({ sent: 0, note: "email not set up" });
   const db = createAdminClient();
   const today = new Date().toISOString().slice(0, 10);
-  const { data: owners } = await db.from("businesses").select("owner_id, plan, plan_status").eq("email_chasers", true);
+  const { data: owners } = await db.from("businesses").select("owner_id, plan, plan_status, chaser_days").eq("email_chasers", true).eq("email_on", true);
   let sent = 0;
-  for (const { owner_id, ...plan } of owners ?? []) {
+  for (const { owner_id, chaser_days, ...plan } of owners ?? []) {
+    const DAYS: number[] = [...(chaser_days?.length ? chaser_days : [1, 7, 14])].sort((a, b) => a - b);
     if (!can(plan, "email")) continue;
     const { data: due } = await db.from("invoices").select("id, due_date, chasers_sent, last_chased_at").eq("owner_id", owner_id).eq("status", "sent").lt("due_date", today).lt("chasers_sent", DAYS.length);
     for (const inv of due ?? []) {

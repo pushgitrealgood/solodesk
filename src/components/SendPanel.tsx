@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import type { SendState } from "@/app/app/email-actions";
 import { CopyButton, Submit } from "./ui";
@@ -14,6 +15,7 @@ export function SendPanel({
   sendToPage,
   emailAction,
   emailReady,
+  emailOff,
   clientName,
   clientEmail,
   portalOn,
@@ -27,6 +29,8 @@ export function SendPanel({
   sendToPage: () => Promise<void>;
   emailAction: (prev: SendState) => Promise<SendState>;
   emailReady: boolean;
+  /** The business switched emailing clients off (Account → Connections). */
+  emailOff?: boolean;
   clientName: string;
   clientEmail: string;
   portalOn: boolean;
@@ -56,6 +60,14 @@ export function SendPanel({
         <p className="font-semibold">Email</p>
         {!emailReady ? (
           <p className="text-muted">Email isn&apos;t switched on yet. Copy the link instead for now.</p>
+        ) : emailOff ? (
+          <p className="text-muted">
+            Emailing clients is off in{" "}
+            <Link href="/app/settings?tab=connections" className="link">
+              Account → Connections
+            </Link>
+            .
+          </p>
         ) : !clientEmail ? (
           <p className="text-muted">Add {clientName}&apos;s email in their Details to email it.</p>
         ) : (

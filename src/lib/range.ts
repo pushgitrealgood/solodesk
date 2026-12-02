@@ -1,7 +1,9 @@
 import { currentTaxYear, taxYear, todayIso } from "./tax";
 
-export type RangeKey = "m" | "lm" | "q" | "lq" | "ty" | "lty" | "custom";
+export type RangeKey = "w" | "lw" | "m" | "lm" | "q" | "lq" | "ty" | "lty" | "custom";
 export const RANGE_LABELS: Record<RangeKey, string> = {
+  w: "This week",
+  lw: "Last week",
   m: "This month",
   lm: "Last month",
   q: "This quarter",
@@ -15,13 +17,20 @@ const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toI
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const fmt = (s: string, opts: Intl.DateTimeFormatOptions) => new Date(`${s}T12:00:00Z`).toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });
 
-/** The date range a page is showing, from ?range=… (and ?from / ?to for custom). Quarters are calendar quarters (Jan–Mar, Apr–Jun…). */
-export function resolveRange(sp: Record<string, string | string[] | undefined>, today = todayIso()) {
-  const key = (Object.keys(RANGE_LABELS) as RangeKey[]).includes(sp.range as RangeKey) ? (sp.range as RangeKey) : "ty";
+/**
+ * The date range a page is showing, from ?range=… (and ?from / ?to for custom); with no ?range, `fallback` (the tax year unless the page says otherwise).
+ * Weeks run Monday to Sunday; quarters are calendar quarters (Jan–Mar, Apr–Jun…).
+ */
+export function resolveRange(sp: Record<string, string | string[] | undefined>, today = todayIso(), fallback: RangeKey = "ty") {
+  const key = (Object.keys(RANGE_LABELS) as RangeKey[]).includes(sp.range as RangeKey) ? (sp.range as RangeKey) : fallback;
   const [y, m] = today.split("-").map(Number);
   const mi = m - 1;
   let from: string, to: string;
-  if (key === "m") [from, to] = [iso(y, mi, 1), iso(y, mi + 1, 0)];
+  if (key === "w" || key === "lw") {
+    const d = Number(today.slice(8, 10));
+    const monday = d - ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) - (key === "lw" ? 7 : 0);
+    [from, to] = [iso(y, mi, monday), iso(y, mi, monday + 6)];
+  } else if (key === "m") [from, to] = [iso(y, mi, 1), iso(y, mi + 1, 0)];
   else if (key === "lm") [from, to] = [iso(y, mi - 1, 1), iso(y, mi, 0)];
   else if (key === "q" || key === "lq") {
     const q0 = Math.floor(mi / 3) * 3 - (key === "lq" ? 3 : 0);
@@ -37,7 +46,7 @@ export function resolveRange(sp: Record<string, string | string[] | undefined>, 
       : key === "m" || key === "lm"
         ? fmt(from, { month: "long", year: "numeric" })
         : `${fmt(from, { day: "numeric", month: "short", year: from.slice(0, 4) === to.slice(0, 4) ? undefined : "numeric" })} – ${fmt(to, { day: "numeric", month: "short", year: "numeric" })}`;
-  return { key: key === "custom" && !isDate(sp.from) ? ("ty" as RangeKey) : key, from, to, label };
+  return { key: key === "custom" && !isDate(sp.from) ? fallback : key, from, to, label };
 }
 
 /** Months covered by a range, for the bar chart. */

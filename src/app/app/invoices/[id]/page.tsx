@@ -62,6 +62,7 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
         sendToPage={sendToClientPage.bind(null, "invoices", invoice.id)}
         emailAction={sendInvoiceEmail.bind(null, invoice.id)}
         emailReady={emailReady()}
+        emailOff={business?.email_on === false}
         clientName={client?.contact_name || client?.name || "the client"}
         clientEmail={client?.email ?? ""}
         portalOn={!!client?.pin_hash}
@@ -140,8 +141,8 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
           {!business?.payment_details && (
             <p className="no-print mt-2 text-sm text-warn">
               Add your bank or payment details in{" "}
-              <Link href="/app/settings" className="link">
-                Settings
+              <Link href="/app/settings?tab=invoicing" className="link">
+                Account → Invoices &amp; tax
               </Link>{" "}
               so clients know how to pay.
             </p>

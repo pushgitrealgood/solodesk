@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AccountTabs } from "@/components/AccountTabs";
 import { LogoUpload } from "@/components/LogoUpload";
 import { Submit } from "@/components/ui";
@@ -6,7 +7,7 @@ import { STUDENT_LOAN_PLANS } from "@/lib/tax";
 import type { Business } from "@/lib/types";
 import { signOut } from "@/app/login/actions";
 import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
-import { ChasersToggle } from "@/components/AccountExtras";
+import { ChaserDays, Switch } from "@/components/AccountExtras";
 import { ConfirmSubmit, CopyButton } from "@/components/ui";
 import { emailReady } from "@/lib/email";
 import { can } from "@/lib/plans";
@@ -87,7 +88,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
         <Field name="payment_terms_days" label="Days to pay" value={String(b?.payment_terms_days ?? 14)} type="number" />
       </section>
 
-      <section hidden={tab !== "invoicing"} className="card grid gap-3 sm:grid-cols-2">
+      <section id="tax-settings" hidden={tab !== "invoicing"} className="card grid gap-3 sm:grid-cols-2">
         <h2 className="h2 sm:col-span-2">Tax</h2>
         <div>
           <label className="label" htmlFor="business_type">
@@ -158,12 +159,30 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     <>
     <section className="card space-y-3">
       <h2 className="h2">Email</h2>
-      {emailReady() ? (
-        <p className="text-sm text-good">On. Invoices, quotes and approvals can be emailed to clients from their pages; replies come to {b?.email || email}.</p>
+      {!emailReady() ? (
+        <p className="text-sm text-muted">Not available yet. Until then, copy each invoice&apos;s private link and send it yourself.</p>
+      ) : !can(b, "email") ? (
+        <p className="text-sm text-muted">
+          On Solo and Pro: email invoices, quotes and approvals to clients, with overdue reminders.{" "}
+          <Link href="/app/billing" className="link">
+            See plans
+          </Link>
+        </p>
       ) : (
-        <p className="text-sm text-muted">Not switched on yet (needs a sending domain). Until then, copy each invoice&apos;s private link and send it yourself.</p>
+        <div className="space-y-4">
+          <Switch name="email_on" on={b?.email_on !== false} label="Email clients">
+            <p className="text-xs text-muted">
+              {b?.email_on !== false
+                ? <>Each invoice, quote and approval gets an Email button. Replies come to {b?.email || email}.</>
+                : "DeskPop won't email your clients. Copy each private link and send it yourself."}
+            </p>
+          </Switch>
+          <Switch name="email_chasers" on={!!b?.email_chasers && b?.email_on !== false} disabled={b?.email_on === false} label="Overdue reminders">
+            <p className="text-xs text-muted">Emails the client the invoice link when it&apos;s overdue, and stops once it&apos;s marked paid.</p>
+            {b?.email_chasers && b?.email_on !== false && <ChaserDays days={b?.chaser_days?.length ? b.chaser_days : [1, 7, 14]} />}
+          </Switch>
+        </div>
       )}
-      <ChasersToggle on={!!b?.email_chasers} disabled={!emailReady()} />
     </section>
 
     <section className="card space-y-3">

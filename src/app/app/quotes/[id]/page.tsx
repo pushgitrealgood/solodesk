@@ -70,6 +70,7 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
           sendToPage={sendToClientPage.bind(null, "quotes", quote.id)}
           emailAction={sendQuoteEmail.bind(null, quote.id)}
           emailReady={emailReady()}
+        emailOff={business?.email_on === false}
           clientName={client?.contact_name || client?.name || "the client"}
           clientEmail={client?.email ?? ""}
           portalOn={!!client?.pin_hash}

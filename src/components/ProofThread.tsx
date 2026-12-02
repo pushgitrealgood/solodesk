@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChangeList } from "@/components/ChangeList";
 import { RichText } from "@/components/RichText";
-import { Clamp, ScrollToEnd } from "@/components/Clamp";
+import { Clamp } from "@/components/Clamp";
 import { ProofView } from "@/components/ProofView";
 import { date } from "@/lib/format";
 import { PROOF_STATUS } from "@/lib/proofs";
@@ -54,12 +54,55 @@ export function ProofThread({
   const name = (e: Event) => (e.side === viewer ? "You" : e.who);
   const changesFor = (proofId?: string) => comments.filter((c) => c.is_change && c.proof_id === proofId);
 
+  // A long back-and-forth goes full width under the design, with older messages folded away, rather than a scrolling column.
+  const long = events.length > 6;
+  const recent = long ? events.slice(-4) : events;
+  const earlier = long ? events.slice(0, -4) : [];
+  const bubble = (e: Event, i: number) => (
+    <li key={i} className={`flex ${e.side === viewer ? "justify-end" : ""}`}>
+      <div
+        className={`max-w-[92%] rounded-md border px-3 py-2 text-sm ${
+          e.kind === "approved"
+            ? "border-good/40 bg-good-soft"
+            : e.kind === "changes"
+              ? "border-bad/30 bg-bad-soft"
+              : e.kind === "version"
+                ? "border-line bg-paper"
+                : e.side === viewer
+                  ? "border-brand/20 bg-brand-soft/60"
+                  : "border-line bg-white"
+        }`}
+      >
+        <p className="mb-0.5 text-xs text-muted">
+          <span className="font-medium text-ink">{name(e)}</span> · {date(e.at)} · v{e.version}
+        </p>
+        {e.kind === "version" && (
+          <p className="font-medium">
+            {name(e) === "You" ? "Sent" : "Sent you"} v{e.version}
+            {e.title ? `: ${e.title}` : ""}
+          </p>
+        )}
+        {e.kind === "approved" && <p className="font-medium text-good">✓ Approved v{e.version}</p>}
+        {e.kind === "changes" && <p className="font-medium text-bad">Asked for changes on v{e.version}</p>}
+        {e.kind === "changes" && changesFor(e.proofId).length > 0 ? (
+          <ChangeList items={changesFor(e.proofId)} editable={viewer === "designer"} />
+        ) : (
+          e.body && (
+            <Clamp>
+              <RichText text={e.body} />
+            </Clamp>
+          )
+        )}
+      </div>
+    </li>
+  );
+
   return (
     <div className="space-y-4">
       {status}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className={long ? "space-y-8" : "grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]"}>
         {/* the design */}
-        <div className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:self-start">
+        <div className={`min-w-0 space-y-3 ${long ? "" : "lg:sticky lg:top-4 lg:self-start"}`}>
           {sorted.length > 1 && (
             <nav className="flex flex-wrap gap-1.5" aria-label="Versions">
               {sorted.map((p) => (
@@ -94,54 +137,24 @@ export function ProofThread({
         </div>
 
         {/* the conversation */}
-        <div className="space-y-3">
+        <div className={`space-y-3 ${long ? "mx-auto max-w-3xl" : ""}`}>
           <h2 className="h2">Conversation</h2>
-          <ScrollToEnd className="max-h-[60vh] overflow-y-auto overscroll-contain pr-1 lg:max-h-[calc(100vh-14rem)]">
           {events.length ? (
-            <ol className="space-y-3">
-              {events.map((e, i) => (
-                <li key={i} className={`flex ${e.side === viewer ? "justify-end" : ""}`}>
-                  <div
-                    className={`max-w-[92%] rounded-md border px-3 py-2 text-sm ${
-                      e.kind === "approved"
-                        ? "border-good/40 bg-good-soft"
-                        : e.kind === "changes"
-                          ? "border-bad/30 bg-bad-soft"
-                          : e.kind === "version"
-                            ? "border-line bg-paper"
-                            : e.side === viewer
-                              ? "border-brand/20 bg-brand-soft/60"
-                              : "border-line bg-white"
-                    }`}
-                  >
-                    <p className="mb-0.5 text-xs text-muted">
-                      <span className="font-medium text-ink">{name(e)}</span> · {date(e.at)} · v{e.version}
-                    </p>
-                    {e.kind === "version" && (
-                      <p className="font-medium">
-                        {name(e) === "You" ? "Sent" : "Sent you"} v{e.version}
-                        {e.title ? `: ${e.title}` : ""}
-                      </p>
-                    )}
-                    {e.kind === "approved" && <p className="font-medium text-good">✓ Approved v{e.version}</p>}
-                    {e.kind === "changes" && <p className="font-medium text-bad">Asked for changes on v{e.version}</p>}
-                    {e.kind === "changes" && changesFor(e.proofId).length > 0 ? (
-                      <ChangeList items={changesFor(e.proofId)} editable={viewer === "designer"} />
-                    ) : (
-                      e.body && (
-                        <Clamp>
-                          <RichText text={e.body} />
-                        </Clamp>
-                      )
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <>
+              {earlier.length > 0 && (
+                <details className="group">
+                  <summary className="cursor-pointer list-none text-sm font-medium text-brand hover:underline [&::-webkit-details-marker]:hidden">
+                    <span className="group-open:hidden">Show {earlier.length} earlier messages</span>
+                    <span className="hidden group-open:inline">Hide earlier messages</span>
+                  </summary>
+                  <ol className="mt-3 space-y-3">{earlier.map(bubble)}</ol>
+                </details>
+              )}
+              <ol className="space-y-3">{recent.map((e, i) => bubble(e, earlier.length + i))}</ol>
+            </>
           ) : (
             <p className="text-sm text-muted">No messages yet.</p>
           )}
-          </ScrollToEnd>
           {composer}
         </div>
       </div>

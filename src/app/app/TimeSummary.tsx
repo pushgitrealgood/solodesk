@@ -14,7 +14,7 @@ import { startTimerFrom } from "./actions";
 /** Time: the running timer, then every entry in a period (filter by client or project), with totals. */
 export async function TimeSummary({ sp = {} }: { sp?: Record<string, string | string[] | undefined> }) {
   const { supabase } = await requireUser();
-  const range = resolveRange(sp);
+  const range = resolveRange(sp, undefined, "w");
   const clientId = typeof sp.client === "string" ? sp.client : "";
   const projectId = typeof sp.project === "string" ? sp.project : "";
   const [{ data: entries }, { data: running }, { data: projects }, { data: clients }] = await Promise.all([
@@ -57,7 +57,7 @@ export async function TimeSummary({ sp = {} }: { sp?: Record<string, string | st
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-        <RangePicker value={range.key} from={range.from} to={range.to} base="/app/time" />
+        <RangePicker value={range.key} from={range.from} to={range.to} base="/app/time" fallback="w" />
         <TimeFilters clients={clients ?? []} projects={projects ?? []} />
       </div>
 

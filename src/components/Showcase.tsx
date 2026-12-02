@@ -34,7 +34,7 @@ export function Showcase() {
         points={[
           "Clients accept a quote online, which sets up the project and a deposit invoice.",
           "Invoice a fixed price, line items or logged hours. Retainers repeat by themselves.",
-          "DeskPop can send polite reminders when invoices are overdue, and on Pro clients pay by card with Pay now.",
+          "DeskPop can send reminders when invoices are overdue, and on Pro clients pay by card with Pay now.",
         ]}
       >
         <InvoicePicture />

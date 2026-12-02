@@ -4,8 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { RANGE_LABELS, type RangeKey } from "@/lib/range";
 
-/** This month / last month / this quarter / last quarter / tax years / custom dates. */
-export function RangePicker({ value, from, to, base = "/app" }: { value: RangeKey; from: string; to: string; base?: string }) {
+/** This week / month / quarter / tax year, the one before, or custom dates. `fallback` is the page's default (left out of the URL). */
+export function RangePicker({ value, from, to, base = "/app", fallback = "ty" }: { value: RangeKey; from: string; to: string; base?: string; fallback?: RangeKey }) {
   const router = useRouter();
   const sp = useSearchParams();
   const withRange = (range: Record<string, string>) => {
@@ -26,7 +26,7 @@ export function RangePicker({ value, from, to, base = "/app" }: { value: RangeKe
           if (v === "custom") setCustom(true);
           else {
             setCustom(false);
-            router.push(withRange(v === "ty" ? {} : { range: v }));
+            router.push(withRange(v === fallback ? {} : { range: v }));
           }
         }}
       >

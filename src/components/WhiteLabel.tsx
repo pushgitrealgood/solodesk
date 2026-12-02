@@ -45,7 +45,7 @@ function Records({ rows, zone }: { rows: { type: string; name: string; value: st
 
 /** Account → Connections: your own sending address and client-page address (Pro). */
 export function WhiteLabel({ b, ready, allowed, portalTarget }: { b: Business | null; ready: boolean; allowed: boolean; portalTarget: string }) {
-  if (!allowed) return <p className="text-sm text-muted">On Pro: send from your own email address (e.g. invoices@yourdomain) and give clients your own address for their pages (e.g. clients.yourdomain).</p>;
+  if (!allowed) return <p className="text-sm text-muted">On Pro: send from your own email address (e.g. invoices@yourdomain) and give clients pages on your own web address (e.g. clients.yourdomain.co.uk).</p>;
   if (!ready) return <p className="text-sm text-muted">Coming very soon.</p>;
   const send = b?.send_domain ? STATUS[b.send_domain_status] : null;
   const portal = b?.portal_domain ? STATUS[b.portal_domain_status] : null;
@@ -93,11 +93,14 @@ export function WhiteLabel({ b, ready, allowed, portalTarget }: { b: Business | 
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">
-        <p className="font-medium">Your own address for client pages</p>
+        <p className="font-medium">Your own web address for client pages</p>
+        <p className="text-xs text-muted">
+          The link your clients open: client pages, invoices and quotes live at an address like clients.yourbusiness.co.uk instead of deskpop.co.uk.
+        </p>
         {!b?.portal_domain ? (
           <form action={startPortalDomainAction} className="flex flex-wrap items-end gap-2">
             <label className="min-w-48 flex-1">
-              <span className="label">Address</span>
+              <span className="label">Web address</span>
               <input name="host" required placeholder="clients.beckymoss.design" className="input" />
             </label>
             <Submit className="btn">Set up</Submit>
@@ -116,7 +119,7 @@ export function WhiteLabel({ b, ready, allowed, portalTarget }: { b: Business | 
                 </form>
               )}
               <form action={removePortalDomainAction}>
-                <ConfirmSubmit className="btn-danger py-1 text-xs" message="Stop using your own address for client pages?">
+                <ConfirmSubmit className="btn-danger py-1 text-xs" message="Stop using your own web address for client pages?">
                   Remove
                 </ConfirmSubmit>
               </form>

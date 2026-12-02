@@ -10,23 +10,25 @@ type Result = { ok: true } | { ok: false; error: string };
 
 async function load(db: Db, ownerId: string, clientId: string | null) {
   const [{ data: business }, { data: client }] = await Promise.all([
-    db.from("businesses").select("name, your_name, email, logo_url, payment_terms_days, plan, plan_status, send_domain, send_domain_status, send_from, portal_domain, portal_domain_status").eq("owner_id", ownerId).maybeSingle(),
+    db.from("businesses").select("name, your_name, email, logo_url, payment_terms_days, plan, plan_status, email_on, send_domain, send_domain_status, send_from, portal_domain, portal_domain_status").eq("owner_id", ownerId).maybeSingle(),
     clientId ? db.from("clients").select("id, name, contact_name, email, portal_key, pin_hash").eq("id", clientId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const own = can(business, "white_label") && business?.send_domain_status === "verified" && business.send_domain ? `${business.send_from || "invoices"}@${business.send_domain}` : undefined;
-  return { business, client, from: business?.name || business?.your_name || "Your designer", allowed: can(business, "email"), brand: !can(business, "white_label"), fromAddress: own, base: await baseUrlFor(business) };
+  return { business, client, from: business?.name || business?.your_name || "Your designer", allowed: can(business, "email"),
+    off: business?.email_on === false, brand: !can(business, "white_label"), fromAddress: own, base: await baseUrlFor(business) };
 }
 
 async function log(db: Db, row: { owner_id: string; kind: string; to_email: string; subject: string; invoice_id?: string; quote_id?: string; proof_id?: string; provider_id?: string; status?: string; error?: string }) {
   await db.from("emails").insert(row);
 }
 
-/** Emails an invoice (or, with `chaser`, a polite overdue reminder) with its private link. */
+/** Emails an invoice (or, with `chaser`, an overdue reminder) with its private link. */
 export async function emailInvoice(db: Db, ownerId: string, invoiceId: string, chaser = 0): Promise<Result> {
   const { data: inv } = await db.from("invoices").select("*").eq("id", invoiceId).eq("owner_id", ownerId).maybeSingle();
   if (!inv) return { ok: false, error: "Invoice not found" };
-  const { business, client, from, allowed, brand, fromAddress, base } = await load(db, ownerId, inv.client_id);
+  const { business, client, from, allowed, off, brand, fromAddress, base } = await load(db, ownerId, inv.client_id);
   if (!allowed) return { ok: false, error: "Emailing is on the Solo plan (Plan & billing)" };
+  if (off) return { ok: false, error: "Emailing clients is switched off (Account → Connections)" };
   if (!client?.email) return { ok: false, error: "Add the client's email address first (client Details)" };
   const link = `${base}/i/${inv.share_token}`;
   const hi = `Hi ${client.contact_name || client.name},`;
@@ -49,8 +51,9 @@ export async function emailInvoice(db: Db, ownerId: string, invoiceId: string, c
 export async function emailQuote(db: Db, ownerId: string, quoteId: string): Promise<Result> {
   const { data: q } = await db.from("quotes").select("*").eq("id", quoteId).eq("owner_id", ownerId).maybeSingle();
   if (!q) return { ok: false, error: "Quote not found" };
-  const { business, client, from, allowed, brand, fromAddress, base } = await load(db, ownerId, q.client_id);
+  const { business, client, from, allowed, off, brand, fromAddress, base } = await load(db, ownerId, q.client_id);
   if (!allowed) return { ok: false, error: "Emailing is on the Solo plan (Plan & billing)" };
+  if (off) return { ok: false, error: "Emailing clients is switched off (Account → Connections)" };
   if (!client?.email) return { ok: false, error: "Add the client's email address first (client Details)" };
   const subject = `Quote ${q.number} from ${from}: ${q.title}`;
   const lines = [`Hi ${client.contact_name || client.name},`, `Here's my quote for ${q.title}: ${money(q.total)}.`, "Have a look, and you can accept it online with one click."];
@@ -67,8 +70,9 @@ export async function emailApproval(db: Db, ownerId: string, proofId: string): P
   const { data: proof } = await db.from("proofs").select("id, version, title, note, project_id, projects!inner(name, client_id, shared)").eq("id", proofId).eq("owner_id", ownerId).maybeSingle();
   const project = proof?.projects as unknown as { name: string; client_id: string | null; shared: boolean } | undefined;
   if (!proof || !project) return { ok: false, error: "Not found" };
-  const { business, client, from, allowed, brand, fromAddress, base } = await load(db, ownerId, project.client_id);
+  const { business, client, from, allowed, off, brand, fromAddress, base } = await load(db, ownerId, project.client_id);
   if (!allowed) return { ok: false, error: "Emailing is on the Solo plan (Plan & billing)" };
+  if (off) return { ok: false, error: "Emailing clients is switched off (Account → Connections)" };
   if (!client?.email) return { ok: false, error: "Add the client's email address first" };
   if (!client.pin_hash || !project.shared) return { ok: false, error: "Turn on their client page (and share the project) first" };
   const subject = `${from}: ${project.name} v${proof.version} is ready for your approval`;

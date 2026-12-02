@@ -959,11 +959,22 @@ export async function newCalendarLink() {
   refresh();
 }
 
-/** Account → Email: polite reminders for overdue invoices on or off. */
-export async function setChasers(on: boolean) {
+/** Account → Connections: switches that save as soon as they're flipped (emailing clients, overdue reminders). */
+export async function setEmailSwitch(name: "email_on" | "email_chasers", on: boolean) {
+  if (name !== "email_on" && name !== "email_chasers") throw new Error("Unknown setting");
   const { supabase, userId } = await requireUser();
-  check(await supabase.from("businesses").upsert({ owner_id: userId, email_chasers: on }, { onConflict: "owner_id" }));
+  check(await supabase.from("businesses").upsert({ owner_id: userId, [name]: on }, { onConflict: "owner_id" }));
   refresh();
+}
+
+/** Days after the due date that overdue reminders go out, e.g. "3, 10, 30" (1–365, up to 6). */
+export async function setChaserDays(_: unknown, fd: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const days = [...new Set(String(fd.get("days") ?? "").split(/[^0-9]+/).filter(Boolean).map(Number))].sort((a, b) => a - b);
+  if (!days.length || days.length > 6 || days.some((d) => d < 1 || d > 365)) return { error: "Enter 1 to 6 numbers of days, each between 1 and 365." };
+  const { supabase, userId } = await requireUser();
+  check(await supabase.from("businesses").upsert({ owner_id: userId, chaser_days: days }, { onConflict: "owner_id" }));
+  refresh();
+  return { ok: true };
 }
 
 /** The bell's contents, fetched by the browser after the page has loaded (keeps 9 queries off every page). */
