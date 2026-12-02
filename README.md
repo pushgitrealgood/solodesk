@@ -1,4 +1,4 @@
-# SoloDesk (working name)
+# DeskPop
 
 Clients, projects, invoices and Self Assessment help for UK sole traders and very small businesses
 (the freelance designer, photographer, bookkeeper, maker).

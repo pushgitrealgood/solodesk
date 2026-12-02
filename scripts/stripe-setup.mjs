@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One-off Stripe setup for SoloDesk. Run in test mode first:
+// One-off Stripe setup for DeskPop. Run in test mode first:
 //   STRIPE_SECRET_KEY=sk_test_... node scripts/stripe-setup.mjs
 // It creates (or reuses) the Solo and Pro products with monthly and yearly GBP prices, the customer billing portal, and two
 // webhook endpoints (your account: subscriptions; connected accounts: card payments). It prints the env vars to set on
@@ -29,19 +29,19 @@ async function api(path, params = {}, method = "POST") {
 }
 
 const PLANS = [
-  { id: "solo", name: "SoloDesk Solo", monthly: 900, yearly: 9000 },
-  { id: "pro", name: "SoloDesk Pro", monthly: 1900, yearly: 19000 },
+  { id: "solo", name: "DeskPop Solo", monthly: 900, yearly: 9000 },
+  { id: "pro", name: "DeskPop Pro", monthly: 1900, yearly: 19000 },
 ];
 const env = {};
 
 for (const plan of PLANS) {
-  const found = (await api("products/search", { query: `metadata['solodesk_plan']:'${plan.id}'` }, "GET")).data[0];
-  const product = found ?? (await api("products", { name: plan.name, "metadata[solodesk_plan]": plan.id }));
+  const found = (await api("products/search", { query: `metadata['deskpop_plan']:'${plan.id}'` }, "GET")).data[0];
+  const product = found ?? (await api("products", { name: plan.name, "metadata[deskpop_plan]": plan.id }));
   for (const [interval, amount] of [
     ["month", plan.monthly],
     ["year", plan.yearly],
   ]) {
-    const lookup = `solodesk_${plan.id}_${interval}ly`;
+    const lookup = `deskpop_${plan.id}_${interval}ly`;
     const existing = (await api("prices", { "lookup_keys[0]": lookup, active: true }, "GET")).data[0];
     const price = existing ?? (await api("prices", { product: product.id, currency: "gbp", unit_amount: amount, "recurring[interval]": interval, lookup_key: lookup }));
     env[`STRIPE_PRICE_${plan.id.toUpperCase()}_${interval === "month" ? "MONTHLY" : "YEARLY"}`] = price.id;
@@ -50,9 +50,9 @@ for (const plan of PLANS) {
 }
 
 const prices = Object.values(env);
-const products = await Promise.all(PLANS.map(async (p) => (await api("products/search", { query: `metadata['solodesk_plan']:'${p.id}'` }, "GET")).data[0]));
+const products = await Promise.all(PLANS.map(async (p) => (await api("products/search", { query: `metadata['deskpop_plan']:'${p.id}'` }, "GET")).data[0]));
 await api("billing_portal/configurations", {
-  "business_profile[headline]": "SoloDesk: manage your plan",
+  "business_profile[headline]": "DeskPop: manage your plan",
   "features[invoice_history][enabled]": true,
   "features[payment_method_update][enabled]": true,
   "features[subscription_cancel][enabled]": true,

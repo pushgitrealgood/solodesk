@@ -65,14 +65,14 @@ export async function GET(_req: Request, { params }: RouteContext<"/cal/[token]"
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//SoloDesk//Diary//EN",
+    "PRODID:-//DeskPop//Diary//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:${esc(`${biz.name || "SoloDesk"} diary`)}`,
+    `X-WR-CALNAME:${esc(`${biz.name || "DeskPop"} diary`)}`,
     "X-PUBLISHED-TTL:PT1H",
     ...ev.flatMap((e) => [
       "BEGIN:VEVENT",
-      `UID:${e.uid}@solodesk`,
+      `UID:${e.uid}@deskpop.co.uk`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${ymd(e.date)}`,
       `DTEND;VALUE=DATE:${ymd(nextDay(e.date))}`,

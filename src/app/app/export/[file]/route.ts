@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: RouteContext<"/app/export/[f
   const { data: plan } = await db.from("businesses").select("plan, plan_status").eq("owner_id", userId).maybeSingle();
   if (!can(plan, "export")) return Response.redirect(new URL("/app/billing?limit=export", req.url));
   const x = await buildExport(db, userId, year);
-  const name = (f: string) => `solodesk-${x.period.label}-${f}`;
+  const name = (f: string) => `deskpop-${x.period.label}-${f}`;
   const send = (body: BodyInit, type: string, f: string) =>
     new Response(body, { headers: { "Content-Type": type, "Content-Disposition": `attachment; filename="${name(f)}"`, "Cache-Control": "no-store" } });
   if (file === "invoices.csv") return send(x.invoicesCsv, "text/csv; charset=utf-8", file);

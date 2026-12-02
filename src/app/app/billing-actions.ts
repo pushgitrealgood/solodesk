@@ -6,7 +6,7 @@ import { siteUrl } from "@/lib/site";
 import { stripe } from "@/lib/stripe";
 import { createAdminClient, requireUser } from "@/lib/supabase/server";
 
-/** Upgrade: Stripe Checkout for a SoloDesk subscription (14-day trial the first time). */
+/** Upgrade: Stripe Checkout for a DeskPop subscription (14-day trial the first time). */
 export async function startCheckout(plan: Exclude<PlanId, "free">, interval: "monthly" | "yearly") {
   const { supabase, userId } = await requireUser();
   const price = priceEnv(plan, interval);

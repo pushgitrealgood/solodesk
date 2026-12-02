@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "SoloDesk", template: "%s · SoloDesk" },
+  title: { default: "DeskPop", template: "%s · DeskPop" },
   description: "Clients, projects, invoices and your tax in one place. Made for sole traders.",
 };
 

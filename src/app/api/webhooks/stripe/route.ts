@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 /**
  * Stripe webhook, two kinds of event at one address:
  *  - connected accounts (a sole trader's Stripe): a finished card payment marks its invoice paid; account.updated switches "Pay now" on
- *  - your own account: SoloDesk subscriptions (checkout.session.completed, customer.subscription.*) set each business's plan
+ *  - your own account: DeskPop subscriptions (checkout.session.completed, customer.subscription.*) set each business's plan
  */
 export async function POST(req: Request) {
   const raw = await req.text();
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     await createAdminClient().from("businesses").update({ stripe_ready: obj.charges_enabled === true }).eq("stripe_account_id", obj.id);
   }
 
-  // SoloDesk's own subscriptions (your platform account's events, no `account`)
+  // DeskPop's own subscriptions (your platform account's events, no `account`)
   if (!event.account) {
     if (event.type === "checkout.session.completed" && obj.mode === "subscription" && typeof obj.subscription === "string") {
       await syncSubscription(obj.subscription);

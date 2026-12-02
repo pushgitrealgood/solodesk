@@ -67,7 +67,7 @@ function Preview() {
     <div aria-hidden className="mx-auto flex max-w-5xl overflow-hidden rounded-md border border-line bg-white text-[13px] shadow-[0_1px_3px_rgb(0_0_0/0.06)]">
       <div className="hidden w-44 shrink-0 border-r border-line bg-paper p-3 sm:block">
         <p className="mb-3 flex items-center gap-1.5 font-semibold">
-          <span className="grid size-5 place-items-center rounded bg-brand text-[10px] text-white">S</span> SoloDesk
+          <span className="grid size-5 place-items-center rounded bg-brand text-[10px] text-white">D</span> DeskPop
         </p>
         <p className="rounded bg-white px-2 py-1 font-semibold shadow-[0_0_0_1px_var(--color-line)]">Overview</p>
         <p className="px-2 py-1 text-muted">Invoices</p>

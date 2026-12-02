@@ -1,5 +1,5 @@
 /**
- * SoloDesk's plans: what each one includes and what it costs. Change prices or features here; the Stripe price IDs
+ * DeskPop's plans: what each one includes and what it costs. Change prices or features here; the Stripe price IDs
  * come from env vars (STRIPE_PRICE_SOLO_MONTHLY, STRIPE_PRICE_SOLO_YEARLY, STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_YEARLY).
  */
 export type PlanId = "free" | "solo" | "pro";
@@ -28,7 +28,7 @@ export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: numb
     yearly: 190,
     blurb: "Get paid faster, your brand only",
     features: ["unlimited_clients", "client_pages", "email", "calendar", "export", "card_payments", "white_label"],
-    points: ["Everything in Solo", "Card payments: Pay now on invoices, marked paid automatically", "No “via SoloDesk” on emails and pages", "Priority support"],
+    points: ["Everything in Solo", "Card payments: Pay now on invoices, marked paid automatically", "No “via DeskPop” on emails and pages", "Priority support"],
   },
 };
 
