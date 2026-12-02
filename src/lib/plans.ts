@@ -43,7 +43,7 @@ export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: numb
         more: "Share a design (Figma, image or PDF), a website or a document. Clients approve it or list changes, which become a checklist you tick off, and every version and reply stays in one conversation.",
       },
       { text: "Email invoices, quotes and approvals", more: "Sent from DeskPop with your business name, with replies going to you. You see when they're opened, and hear if an email bounces." },
-      { text: "Recurring invoices and automatic reminders", more: "Retainers invoice themselves weekly, monthly, quarterly or yearly. Overdue invoices get polite reminders 1, 7 and 14 days after the due date." },
+      { text: "Recurring invoices and overdue reminders", more: "Retainers invoice themselves weekly, monthly, quarterly or yearly. Turn on reminders and DeskPop can email polite nudges 1, 7 and 14 days after the due date." },
       { text: "Late-payment interest in one click", more: "For business clients: statutory interest (Bank of England base rate + 8%) and the fixed £40, £70 or £100 compensation, worked out for you." },
       { text: "Calendar feed and export for your accountant", more: "Deadlines, to-dos and due invoices in Google, Apple or Outlook calendar. Export a tax year as spreadsheets plus every receipt in one zip." },
       { text: "5 GB for files and receipts" },

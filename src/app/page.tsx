@@ -20,7 +20,7 @@ const FAQ = [
   { q: "How do clients see their page?", a: "Each client gets a private link and a PIN you choose. They can follow their projects, approve work, accept quotes and see invoices, without making an account." },
   { q: "Can clients pay by card?", a: "Yes, on Pro. Connect your own Stripe account and invoices get a Pay now button; they're marked paid when the money arrives." },
   { q: "Can it use my own branding?", a: "Yes. Add your logo on any plan. On Pro, emails come from your own address, client pages live on your own web address, and they use your brand colour, with no DeskPop branding." },
-  { q: "What about late payers?", a: "DeskPop sends polite reminders when an invoice is overdue, and for business clients adds statutory late-payment interest and compensation in one click." },
+  { q: "What about late payers?", a: "DeskPop can send polite reminders when an invoice is overdue, and for business clients adds statutory late-payment interest and compensation in one click." },
   { q: "Is my data safe?", a: "Your data is stored in the UK (London), each account can only ever see its own records, and client pages are protected by a PIN with lockouts." },
 ];
 
