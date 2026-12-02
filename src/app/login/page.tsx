@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getUserId } from "@/lib/supabase/server";
 import { LoginForm } from "./LoginForm";
 
-export const metadata = { title: "Sign in" };
+export const metadata = { title: "Sign in", robots: { index: false, follow: true }, alternates: { canonical: "/login" } };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   if (await getUserId()) redirect("/app");

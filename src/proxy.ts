@@ -1,7 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** Refreshes the Supabase session cookie, and keeps /app behind sign-in. Everything else is public. */
+/**
+ * Refreshes the Supabase session cookie and keeps /app behind sign-in. Runs only on signed-in pages and sign-in itself
+ * (see `matcher`); public pages (home, client pages, private links) skip it entirely. getClaims checks the login locally
+ * (signed token), so most requests make no call to Supabase at all.
+ */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -16,11 +20,10 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = !!data?.claims?.sub;
 
-  if (!user && request.nextUrl.pathname.startsWith("/app")) {
+  if (!signedIn && request.nextUrl.pathname.startsWith("/app")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
@@ -30,5 +33,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/app/:path*", "/login", "/auth/:path*"],
 };

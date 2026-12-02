@@ -964,3 +964,12 @@ export async function setChasers(on: boolean) {
   check(await supabase.from("businesses").upsert({ owner_id: userId, email_chasers: on }, { onConflict: "owner_id" }));
   refresh();
 }
+
+/** The bell's contents, fetched by the browser after the page has loaded (keeps 9 queries off every page). */
+export async function getActivity() {
+  const { supabase, userId } = await requireUser();
+  const { loadActivity } = await import("@/lib/activity");
+  const [activity, { data }] = await Promise.all([loadActivity(supabase), supabase.from("businesses").select("prefs").eq("owner_id", userId).maybeSingle()]);
+  const prefs = (data?.prefs ?? {}) as { seen_at?: string; cleared_at?: string };
+  return { items: activity.items, due: activity.due, seenAt: prefs.seen_at ?? null, clearedAt: prefs.cleared_at ?? null };
+}

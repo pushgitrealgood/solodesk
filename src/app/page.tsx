@@ -1,5 +1,38 @@
 import Link from "next/link";
-import { Logo } from "@/components/Logo";
+import { Logo, LogoMark } from "@/components/Logo";
+import { PLANS, TRIAL_DAYS, type PlanId } from "@/lib/plans";
+
+const FEATURES = [
+  { title: "A page per client", text: "Projects, to-dos, approvals, time, invoices and money for each client, all on their page. No spreadsheets, no lost emails." },
+  { title: "A private page for your clients", text: "Clients open it with a PIN to follow progress, approve designs or website changes, accept quotes and see invoices." },
+  { title: "Quotes and invoices in a minute", text: "Send a quote they accept online, invoice the agreed price, line items or hours logged, and get paid by card." },
+  { title: "Approvals without the email chains", text: "Share a Figma link, a website or a PDF. Clients approve or list changes, and you tick them off as you go." },
+  { title: "Money in, money out", text: "Log spending in one line or import a bank statement, snap receipts, and see your profit month by month." },
+  { title: "Self Assessment, box by box", text: "Your figures laid out for the self-employment pages, the tax and NI to put aside, payment dates, and VAT and MTD checks. Limited company? Corporation Tax too." },
+];
+
+const FAQ = [
+  { q: "Who is DeskPop for?", a: "UK sole traders and very small businesses: designers, photographers, developers, makers, consultants and anyone who works for clients on their own." },
+  { q: "Is it accounting software?", a: "It covers what most sole traders need: invoices, money in and out, receipts and your Self Assessment figures. When it's time to file, export everything for your accountant in one click." },
+  { q: "How do clients see their page?", a: "Each client gets a private link and a PIN you choose. They can follow their projects, approve work, accept quotes and see invoices, without making an account." },
+  { q: "Can clients pay by card?", a: "Yes, on Pro. Connect your own Stripe account and invoices get a Pay now button; they're marked paid when the money arrives." },
+  { q: "Is my data safe?", a: "Your data is stored in the UK (London), each account can only ever see its own records, and client pages are protected by a PIN with lockouts." },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "DeskPop",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      description: "Simple CRM, invoicing and tax for UK sole traders.",
+      offers: (Object.keys(PLANS) as PlanId[]).map((id) => ({ "@type": "Offer", name: PLANS[id].name, price: PLANS[id].monthly, priceCurrency: "GBP" })),
+    },
+    { "@type": "FAQPage", mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
+  ],
+};
 
 /** One page: what it is, what it looks like, what it does, sign up. */
 export default function Landing() {
@@ -29,28 +62,66 @@ export default function Landing() {
         <Preview />
       </section>
 
-      <section className="mx-auto grid max-w-5xl gap-8 px-4 py-14 text-sm sm:grid-cols-3">
-        <div>
-          <h2 className="mb-1.5 text-base font-semibold">A page per client</h2>
-          <p className="text-muted">
-            Projects, your to-dos, what you&apos;re waiting on from them, messages and invoices, all on their page. Give them a PIN and they get a private page to
-            follow along.
-          </p>
-        </div>
-        <div>
-          <h2 className="mb-1.5 text-base font-semibold">Money in, money out</h2>
-          <p className="text-muted">
-            Invoice in a minute and print to PDF. Paid invoices count as income on their own. Add spending in one line or import a bank statement.
-          </p>
-        </div>
-        <div>
-          <h2 className="mb-1.5 text-base font-semibold">Self Assessment, box by box</h2>
-          <p className="text-muted">
-            Your figures laid out for the self-employment pages, an estimate of income tax, NI and student loan, the payment dates, and VAT and Making Tax
-            Digital checks.
-          </p>
+      <section className="mx-auto max-w-5xl px-4 py-14" aria-labelledby="features">
+        <h2 id="features" className="mb-8 text-2xl font-semibold tracking-tight">Everything a one-person business needs, nothing it doesn&apos;t</h2>
+        <div className="grid gap-x-8 gap-y-8 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((f) => (
+            <div key={f.title}>
+              <h3 className="mb-1.5 text-base font-semibold">{f.title}</h3>
+              <p className="text-muted">{f.text}</p>
+            </div>
+          ))}
         </div>
       </section>
+
+      <section className="border-y border-line bg-paper px-4 py-14" aria-labelledby="pricing">
+        <div className="mx-auto max-w-5xl">
+          <h2 id="pricing" className="text-2xl font-semibold tracking-tight">Simple pricing</h2>
+          <p className="mt-1 text-sm text-muted">Start free. Try Solo or Pro free for {TRIAL_DAYS} days. Cancel any time.</p>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {(Object.keys(PLANS) as PlanId[]).map((id) => (
+              <div key={id} className={`rounded-md border bg-white p-5 ${id === "solo" ? "border-brand/60" : "border-line"}`}>
+                <h3 className="text-lg font-semibold">{PLANS[id].name}</h3>
+                <p className="text-sm text-muted">{PLANS[id].blurb}</p>
+                <p className="mt-3">
+                  <span className="text-3xl font-semibold tracking-tight">£{PLANS[id].monthly}</span>
+                  <span className="text-sm text-muted">{PLANS[id].monthly ? " a month" : " forever"}</span>
+                </p>
+                <ul className="mt-4 space-y-1.5 text-sm">
+                  {PLANS[id].points.map((pt) => (
+                    <li key={pt} className="flex gap-2">
+                      <span className="text-good">✓</span>
+                      {pt}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div className="mt-6">
+            <Link href="/login" className="btn px-5 py-2 text-base">
+              Start free
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-3xl px-4 py-14" aria-labelledby="faq">
+        <h2 id="faq" className="mb-6 text-2xl font-semibold tracking-tight">Questions</h2>
+        <div className="divide-y divide-line border-y border-line">
+          {FAQ.map((f) => (
+            <details key={f.q} className="group py-3">
+              <summary className="cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden">
+                <span className="mr-2 inline-block text-muted transition group-open:rotate-90">›</span>
+                {f.q}
+              </summary>
+              <p className="mt-2 pl-5 text-sm text-muted">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       <footer className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 border-t border-line px-4 py-5 text-xs text-muted">
         <span>For sole traders in the UK.</span>
@@ -67,7 +138,7 @@ function Preview() {
     <div aria-hidden className="mx-auto flex max-w-5xl overflow-hidden rounded-md border border-line bg-white text-[13px] shadow-[0_1px_3px_rgb(0_0_0/0.06)]">
       <div className="hidden w-44 shrink-0 border-r border-line bg-paper p-3 sm:block">
         <p className="mb-3 flex items-center gap-1.5 font-semibold">
-          <span className="grid size-5 place-items-center rounded bg-brand text-[10px] text-white">D</span> DeskPop
+          <LogoMark className="size-5" /> DeskPop
         </p>
         <p className="rounded bg-white px-2 py-1 font-semibold shadow-[0_0_0_1px_var(--color-line)]">Overview</p>
         <p className="px-2 py-1 text-muted">Invoices</p>

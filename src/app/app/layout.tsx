@@ -4,12 +4,14 @@ import { AccountLink } from "@/components/AccountLink";
 import { Bell } from "@/components/Bell";
 import { BusinessMark } from "@/components/BusinessMark";
 import { Logo } from "@/components/Logo";
-import { loadActivity } from "@/lib/activity";
 import { Timer } from "@/components/Timer";
 import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
 import type { Business } from "@/lib/types";
 import { Shell } from "@/components/Shell";
 import { requireUser } from "@/lib/supabase/server";
+
+// the app itself is private: never indexed
+export const metadata = { robots: { index: false, follow: false } };
 
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const { supabase, userId } = await requireUser();
@@ -26,8 +28,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     .map((id) => pinRows?.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => !!p)
     .map((p) => ({ id: p.id, name: p.name, client: (p.clients as { name: string } | null)?.name ?? "" }));
-  const activity = await loadActivity(supabase);
-  const bell = <Bell items={activity.items} due={activity.due} seenAt={business?.prefs?.seen_at ?? null} clearedAt={business?.prefs?.cleared_at ?? null} />;
+  const bell = <Bell />;
   const timing = running as { project_id: string; minutes: number; running_since: string; projects: { name: string; client_id: string | null } | null } | null;
   return (
     <Shell

@@ -1,16 +1,32 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { clearActivity, markActivitySeen } from "@/app/app/actions";
+import { clearActivity, getActivity, markActivitySeen } from "@/app/app/actions";
 import type { ActivityItem, DueItem } from "@/lib/activity";
 import { relDays } from "@/lib/format";
 
 const TONE = { good: "bg-good", bad: "bg-bad", brand: "bg-brand", muted: "bg-muted" };
 
 /** The bell: client activity since you last looked (numbered), and what's due today or overdue. Opening it marks the activity as seen. */
-export function Bell({ items: all, due, seenAt, clearedAt }: { items: ActivityItem[]; due: DueItem[]; seenAt: string | null; clearedAt: string | null }) {
-  const items = all.filter((i) => !clearedAt || i.at > clearedAt);
+type Data = { items: ActivityItem[]; due: DueItem[]; seenAt: string | null; clearedAt: string | null };
+
+export function Bell() {
+  // loaded after the page appears (and again as you move around), so it never slows a page down
+  const [data, setData] = useState<Data | null>(null);
+  const path = usePathname();
+  useEffect(() => {
+    let live = true;
+    getActivity()
+      .then((d) => live && setData(d))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  const { due, seenAt, clearedAt } = data ?? { due: [], seenAt: null, clearedAt: null };
+  const items = (data?.items ?? []).filter((i) => !clearedAt || i.at > clearedAt);
   const [open, setOpen] = useState(false);
   const [, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
@@ -31,7 +47,10 @@ export function Bell({ items: all, due, seenAt, clearedAt }: { items: ActivityIt
         aria-expanded={open}
         onClick={() => {
           setOpen(!open);
-          if (!open && unread) start(() => markActivitySeen());
+          if (!open && unread) {
+            setData((d) => (d ? { ...d, seenAt: new Date().toISOString() } : d));
+            start(() => markActivitySeen());
+          }
         }}
         className="relative grid size-8 place-items-center rounded-md text-muted hover:bg-white hover:text-ink"
       >
@@ -68,7 +87,14 @@ export function Bell({ items: all, due, seenAt, clearedAt }: { items: ActivityIt
             <div className="mb-1.5 flex items-center justify-between">
               <p className="text-xs font-semibold text-muted">From your clients</p>
               {items.length > 0 && (
-                <button type="button" onClick={() => start(() => clearActivity())} className="text-xs text-muted hover:text-ink">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setData((d) => (d ? { ...d, clearedAt: new Date().toISOString() } : d));
+                    start(() => clearActivity());
+                  }}
+                  className="text-xs text-muted hover:text-ink"
+                >
                   Clear
                 </button>
               )}

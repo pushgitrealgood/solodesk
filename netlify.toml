@@ -1,3 +1,10 @@
 [build]
   command = "npm run build"
   publish = ".next"
+
+# the old address forwards to the real one
+[[redirects]]
+  from = "https://getsolodesk.netlify.app/*"
+  to = "https://deskpop.co.uk/:splat"
+  status = 301
+  force = true
