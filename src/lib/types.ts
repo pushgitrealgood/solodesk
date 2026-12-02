@@ -13,6 +13,10 @@ export interface Business {
   scottish_taxpayer: boolean;
   logo_url: string | null;
   business_type: "sole_trader" | "limited";
+  calendar_token: string;
+  email_chasers: boolean;
+  stripe_account_id: string | null;
+  stripe_ready: boolean;
   /** A company's financial year ends at the end of this month (1–12). */
   year_end_month: number;
   prefs: Prefs;
@@ -112,6 +116,11 @@ export interface Invoice {
   total: number;
   notes: string;
   created_at: string;
+  share_token: string;
+  emailed_at: string | null;
+  viewed_at: string | null;
+  view_count: number;
+  chasers_sent: number;
 }
 
 export interface Transaction {
@@ -162,6 +171,10 @@ export interface Quote {
   accepted_by: string;
   responded_at: string | null;
   created_at: string;
+  share_token: string;
+  emailed_at: string | null;
+  viewed_at: string | null;
+  view_count: number;
 }
 
 export interface TimeEntry {

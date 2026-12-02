@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChangeList } from "@/components/ChangeList";
 import { RichText } from "@/components/RichText";
+import { Clamp, ScrollToEnd } from "@/components/Clamp";
 import { ProofView } from "@/components/ProofView";
 import { date } from "@/lib/format";
 import { PROOF_STATUS } from "@/lib/proofs";
@@ -58,7 +59,7 @@ export function ProofThread({
       {status}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {/* the design */}
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:self-start">
           {sorted.length > 1 && (
             <nav className="flex flex-wrap gap-1.5" aria-label="Versions">
               {sorted.map((p) => (
@@ -95,6 +96,7 @@ export function ProofThread({
         {/* the conversation */}
         <div className="space-y-3">
           <h2 className="h2">Conversation</h2>
+          <ScrollToEnd className="max-h-[60vh] overflow-y-auto overscroll-contain pr-1 lg:max-h-[calc(100vh-14rem)]">
           {events.length ? (
             <ol className="space-y-3">
               {events.map((e, i) => (
@@ -126,7 +128,11 @@ export function ProofThread({
                     {e.kind === "changes" && changesFor(e.proofId).length > 0 ? (
                       <ChangeList items={changesFor(e.proofId)} editable={viewer === "designer"} />
                     ) : (
-                      e.body && <RichText text={e.body} />
+                      e.body && (
+                        <Clamp>
+                          <RichText text={e.body} />
+                        </Clamp>
+                      )
                     )}
                   </div>
                 </li>
@@ -135,6 +141,7 @@ export function ProofThread({
           ) : (
             <p className="text-sm text-muted">No messages yet.</p>
           )}
+          </ScrollToEnd>
           {composer}
         </div>
       </div>

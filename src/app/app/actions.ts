@@ -892,3 +892,57 @@ export async function setLogo(url: string | null) {
   if (data?.logo_url && data.logo_url !== url) await supabase.storage.from("public").remove([data.logo_url.slice(base.length - userId.length - 1)]);
   refresh();
 }
+
+/** "Send to client page": a draft invoice or quote becomes Sent, so it shows on the client's page. */
+export async function sendToClientPage(table: "invoices" | "quotes", id: string) {
+  const { supabase } = await requireUser();
+  if (!uuid(id) || (table !== "invoices" && table !== "quotes")) return;
+  check(await supabase.from(table).update({ status: "sent" }).eq("id", id).eq("status", "draft"));
+  refresh();
+}
+
+/** Settings → "Connect Stripe": creates your Stripe account link (first time) and sends you to Stripe to finish setting up. */
+export async function connectStripe() {
+  const { supabase, userId } = await requireUser();
+  const { stripe, stripeReady } = await import("@/lib/stripe");
+  const { siteUrl } = await import("@/lib/site");
+  if (!stripeReady()) throw new Error("Card payments aren't switched on yet");
+  const { data: biz } = await supabase.from("businesses").select("stripe_account_id, email").eq("owner_id", userId).maybeSingle();
+  let account = biz?.stripe_account_id;
+  if (!account) {
+    const created = await stripe<{ id: string }>("accounts", { type: "standard", country: "GB", email: biz?.email || undefined });
+    account = created.id;
+    check(await supabase.from("businesses").upsert({ owner_id: userId, stripe_account_id: account }, { onConflict: "owner_id" }));
+  }
+  const base = await siteUrl();
+  const link = await stripe<{ url: string }>("account_links", { account, type: "account_onboarding", refresh_url: `${base}/app/settings?stripe=retry`, return_url: `${base}/app/settings?stripe=done` });
+  redirect(link.url);
+}
+
+/** Back from Stripe: checks whether the account can take payments yet. */
+export async function refreshStripe() {
+  const { supabase, userId } = await requireUser();
+  const { stripe, stripeReady } = await import("@/lib/stripe");
+  if (!stripeReady()) return;
+  const { data: biz } = await supabase.from("businesses").select("stripe_account_id").eq("owner_id", userId).maybeSingle();
+  if (!biz?.stripe_account_id) return;
+  const acct = await stripe<{ charges_enabled: boolean }>(`accounts/${biz.stripe_account_id}`, {}, { method: "GET" });
+  check(await supabase.from("businesses").update({ stripe_ready: acct.charges_enabled }).eq("owner_id", userId));
+  refresh();
+}
+
+/** A new private calendar-feed address (the old one stops working). */
+export async function newCalendarLink() {
+  const { supabase, userId } = await requireUser();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  check(await supabase.from("businesses").upsert({ owner_id: userId, calendar_token: token }, { onConflict: "owner_id" }));
+  refresh();
+}
+
+/** Account → Email: polite reminders for overdue invoices on or off. */
+export async function setChasers(on: boolean) {
+  const { supabase, userId } = await requireUser();
+  check(await supabase.from("businesses").upsert({ owner_id: userId, email_chasers: on }, { onConflict: "owner_id" }));
+  refresh();
+}

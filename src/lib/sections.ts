@@ -4,6 +4,7 @@ export type SectionDef = { id: string; label: string };
 
 /** The sidebar's own pages (below Home). Money holds invoices, money in & out and tax as tabs; the month-by-month chart is on Home. */
 export const OVERVIEW_SECTIONS: SectionDef[] = [
+  { id: "clients", label: "Clients" },
   { id: "diary", label: "Diary" },
   { id: "money", label: "Money" },
   { id: "time", label: "Time" },
@@ -38,6 +39,7 @@ export const CLIENT_OLD_SLUG: Record<string, string> = { quotes: "money", invoic
 
 /** Sidebar page → its link, and the paths that light it up. */
 export const OVERVIEW_PATH: Record<string, string> = {
+  clients: "/app/clients",
   diary: "/app/diary",
   money: "/app/invoices",
   time: "/app/time",
@@ -46,6 +48,7 @@ export const OVERVIEW_PATH: Record<string, string> = {
   tax: "/app/tax",
 };
 export const OVERVIEW_MATCH: Record<string, string[]> = {
+  clients: ["/app/clients", "/app/projects"],
   diary: ["/app/diary"],
   money: ["/app/invoices", "/app/money", "/app/tax", "/app/quotes"],
   time: ["/app/time"],

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getPortalClient, isUnlocked, lockPortal, tryPin } from "@/lib/portal";
+import { respondToQuote } from "@/lib/quotes";
 import { createAdminClient } from "@/lib/supabase/server";
 
 export interface UnlockState {
@@ -95,53 +96,8 @@ export async function respondProof(key: string, proofId: string, decision: "appr
 export async function respondQuote(key: string, quoteId: string, fd: FormData) {
   const client = await getPortalClient(key);
   if (!client || !(await isUnlocked(client)) || !isId(quoteId)) return;
-  const db = createAdminClient();
-  const { data: quote } = await db.from("quotes").select("*").eq("id", quoteId).eq("client_id", client.id).eq("status", "sent").maybeSingle();
-  if (!quote) return;
-  const decision = String(fd.get("decision") ?? "");
   const name = String(fd.get("name") ?? "").trim().slice(0, 100) || client.contact_name || client.name;
-  if (decision === "declined") {
-    await db.from("quotes").update({ status: "declined", accepted_by: name, responded_at: new Date().toISOString() }).eq("id", quoteId);
-    revalidatePath(`/p/${key}`);
-    revalidatePath("/app", "layout");
-    return;
-  }
-  if (decision !== "accepted") return;
-  const owner = quote.owner_id as string;
-  const total = Number(quote.total);
-
-  // the project: the quote's own, or a new one
-  let projectId = quote.project_id as string | null;
-  if (projectId) {
-    await db.from("projects").update({ status: "active", quote: total }).eq("id", projectId).eq("owner_id", owner);
-  } else {
-    const { data: p } = await db.from("projects").insert({ owner_id: owner, client_id: client.id, name: quote.title, status: "active", quote: total, shared: true }).select("id").single();
-    projectId = p?.id ?? null;
-  }
-  await db.from("quotes").update({ status: "accepted", accepted_by: name, responded_at: new Date().toISOString(), project_id: projectId }).eq("id", quoteId);
-
-  if (projectId) {
-    await db.from("messages").insert({ owner_id: owner, project_id: projectId, from_client: true, author: name, body: `✓ Accepted quote ${quote.number} (£${total.toFixed(2)}).` });
-  }
-  if (quote.deposit_percent > 0 && total > 0) {
-    const { data: number } = await db.rpc("take_invoice_number_for", { owner });
-    const { data: biz } = await db.from("businesses").select("payment_terms_days").eq("owner_id", owner).maybeSingle();
-    const amount = Math.round(total * quote.deposit_percent) / 100;
-    const issue = new Date();
-    if (number) {
-      await db.from("invoices").insert({
-        owner_id: owner,
-        client_id: client.id,
-        project_id: projectId,
-        number,
-        status: "sent",
-        issue_date: issue.toISOString().slice(0, 10),
-        due_date: new Date(issue.getTime() + (biz?.payment_terms_days ?? 14) * 86_400_000).toISOString().slice(0, 10),
-        items: [{ description: `Deposit (${quote.deposit_percent}%) for ${quote.title}, quote ${quote.number}`, quantity: 1, unit_price: amount }],
-        total: amount,
-      });
-    }
-  }
+  await respondToQuote(quoteId, client.id, String(fd.get("decision") ?? ""), name);
   revalidatePath(`/p/${key}`);
   revalidatePath("/app", "layout");
 }

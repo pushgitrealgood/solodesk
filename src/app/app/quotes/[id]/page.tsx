@@ -6,7 +6,12 @@ import { ConfirmSubmit, PrintButton, Submit } from "@/components/ui";
 import { date } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import type { Business, Client, Quote } from "@/lib/types";
-import { deleteQuote, saveQuote, setQuoteStatus } from "../../actions";
+import { deleteQuote, saveQuote, sendToClientPage, setQuoteStatus } from "../../actions";
+import { sendQuoteEmail } from "../../email-actions";
+import { BackLink } from "@/components/BackLink";
+import { SendPanel } from "@/components/SendPanel";
+import { emailReady } from "@/lib/email";
+import { siteUrl } from "@/lib/site";
 
 export const metadata = { title: "Quote" };
 
@@ -27,20 +32,11 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
   return (
     <div className="space-y-6">
       <div className="no-print flex flex-wrap items-center gap-3">
-        <Link href={`/app/clients/${quote.client_id}/money`} className="text-sm text-muted hover:text-ink">
-          ← {client?.name ?? "Client"}
-        </Link>
+        <BackLink fallback={`/app/clients/${quote.client_id}/money`}>← Back</BackLink>
         <h1 className="h1">Quote {quote.number}</h1>
         <span className={`pill ${TONE[quote.status]}`}>{LABEL[quote.status]}</span>
         <div className="ml-auto flex flex-wrap gap-2">
           <PrintButton />
-          {quote.status === "draft" && (
-            <form action={setQuoteStatus}>
-              <input type="hidden" name="id" value={quote.id} />
-              <input type="hidden" name="status" value="sent" />
-              <Submit>Send to client page</Submit>
-            </form>
-          )}
           {(quote.status === "sent" || quote.status === "declined") && (
             <form action={setQuoteStatus}>
               <input type="hidden" name="id" value={quote.id} />
@@ -52,7 +48,7 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
       </div>
       {quote.status === "sent" && (
         <p className="no-print text-sm text-muted">
-          {client?.pin_hash ? `${client.contact_name || client.name} can accept or decline it on their client page.` : "Turn on their client page so they can accept it online."}{" "}
+          {client?.contact_name || client?.name} can accept or decline it on their client page or from the private link.{" "}
           When they accept, the project starts{quote.deposit_percent > 0 ? " and the deposit invoice is sent" : ""}.
         </p>
       )}
@@ -65,6 +61,23 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
             </Link>
           )}
         </p>
+      )}
+
+      {(quote.status === "draft" || quote.status === "sent") && (
+        <SendPanel
+          kind="quote"
+          draft={quote.status === "draft"}
+          sendToPage={sendToClientPage.bind(null, "quotes", quote.id)}
+          emailAction={sendQuoteEmail.bind(null, quote.id)}
+          emailReady={emailReady()}
+          clientName={client?.contact_name || client?.name || "the client"}
+          clientEmail={client?.email ?? ""}
+          portalOn={!!client?.pin_hash}
+          link={`${await siteUrl()}/q/${quote.share_token}`}
+          emailedAt={quote.emailed_at}
+          viewedAt={quote.viewed_at}
+          viewCount={quote.view_count}
+        />
       )}
 
       <div className="grid gap-6 lg:grid-cols-5">

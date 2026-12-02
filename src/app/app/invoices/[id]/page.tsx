@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { BackLink } from "@/components/BackLink";
+import { SendPanel } from "@/components/SendPanel";
+import { emailReady } from "@/lib/email";
+import { siteUrl } from "@/lib/site";
+import { sendInvoiceEmail } from "../../email-actions";
 import { notFound } from "next/navigation";
 import { InvoiceBadge } from "@/components/badges";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
@@ -6,7 +11,7 @@ import { InvoiceItems } from "@/components/InvoiceItems";
 import { ConfirmSubmit, PrintButton, Submit } from "@/components/ui";
 import { requireUser } from "@/lib/supabase/server";
 import type { Business, Client, Invoice } from "@/lib/types";
-import { deleteInvoice, saveInvoice, setInvoiceStatus } from "../../actions";
+import { deleteInvoice, saveInvoice, sendToClientPage, setInvoiceStatus } from "../../actions";
 
 export default async function InvoicePage({ params }: PageProps<"/app/invoices/[id]">) {
   const { id } = await params;
@@ -24,20 +29,11 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
   return (
     <div className="space-y-6">
       <div className="no-print flex flex-wrap items-center gap-3">
-        <Link href={client ? `/app/clients/${client.id}` : "/app/invoices"} className="text-sm text-muted hover:text-ink">
-          ← {client?.name ?? "Overview"}
-        </Link>
+        <BackLink fallback={invoice.project_id ? `/app/projects/${invoice.project_id}?tab=invoices` : client ? `/app/clients/${client.id}/money` : "/app/invoices"}>← Back</BackLink>
         <h1 className="h1">Invoice {invoice.number}</h1>
         <InvoiceBadge status={invoice.status} dueDate={invoice.due_date} />
         <div className="ml-auto flex flex-wrap gap-2">
           <PrintButton />
-          {invoice.status === "draft" && (
-            <form action={setInvoiceStatus}>
-              <input type="hidden" name="id" value={invoice.id} />
-              <input type="hidden" name="status" value="sent" />
-              <Submit className="btn-quiet">Mark as sent</Submit>
-            </form>
-          )}
           {invoice.status !== "paid" ? (
             <form action={setInvoiceStatus} className="flex gap-2">
               <input type="hidden" name="id" value={invoice.id} />
@@ -56,6 +52,21 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
           )}
         </div>
       </div>
+
+      <SendPanel
+        kind="invoice"
+        draft={invoice.status === "draft"}
+        sendToPage={sendToClientPage.bind(null, "invoices", invoice.id)}
+        emailAction={sendInvoiceEmail.bind(null, invoice.id)}
+        emailReady={emailReady()}
+        clientName={client?.contact_name || client?.name || "the client"}
+        clientEmail={client?.email ?? ""}
+        portalOn={!!client?.pin_hash}
+        link={`${await siteUrl()}/i/${invoice.share_token}`}
+        emailedAt={invoice.emailed_at}
+        viewedAt={invoice.viewed_at}
+        viewCount={invoice.view_count}
+      />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <form action={saveInvoice} className="no-print card h-fit space-y-4 lg:col-span-2">

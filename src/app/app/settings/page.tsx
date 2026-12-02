@@ -5,17 +5,33 @@ import { STUDENT_LOAN_PLANS } from "@/lib/tax";
 import type { Business } from "@/lib/types";
 import { signOut } from "@/app/login/actions";
 import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
-import { saveBusiness, saveMenu } from "../actions";
+import Link from "next/link";
+import { ChasersToggle } from "@/components/AccountExtras";
+import { ConfirmSubmit, CopyButton } from "@/components/ui";
+import { emailReady } from "@/lib/email";
+import { siteUrl } from "@/lib/site";
+import { stripe, stripeReady } from "@/lib/stripe";
+import { connectStripe, newCalendarLink, refreshStripe, saveBusiness, saveMenu } from "../actions";
 
 export const metadata = { title: "Account" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/app/settings">) {
   const { supabase, userId } = await requireUser();
   const { data: b } = await supabase.from("businesses").select("*").eq("owner_id", userId).maybeSingle<Business>();
   const { data: claims } = await supabase.auth.getClaims();
   const email = (claims?.claims?.email as string | undefined) ?? "";
 
   const menu = arrange(OVERVIEW_SECTIONS, b?.prefs?.overview);
+  const sp = await searchParams;
+  // back from Stripe: check whether the account can take payments yet (no page refresh needed, we're drawing it now)
+  if (sp.stripe === "done" && b?.stripe_account_id && !b.stripe_ready && stripeReady()) {
+    const acct = await stripe<{ charges_enabled: boolean }>(`accounts/${b.stripe_account_id}`, {}, { method: "GET" }).catch(() => null);
+    if (acct?.charges_enabled) {
+      await supabase.from("businesses").update({ stripe_ready: true }).eq("owner_id", userId);
+      b.stripe_ready = true;
+    }
+  }
+  const calUrl = `${(await siteUrl()).replace(/^http:/, "http:")}/cal/${b?.calendar_token ?? ""}.ics`;
   return (
     <div className="max-w-2xl space-y-8">
     <form action={saveBusiness} className="space-y-6">
@@ -122,6 +138,65 @@ export default async function SettingsPage() {
         </button>
       </div>
     </form>
+
+    <section className="card space-y-3">
+      <h2 className="h2">Email</h2>
+      {emailReady() ? (
+        <p className="text-sm text-good">On. Invoices, quotes and approvals can be emailed to clients from their pages; replies come to {b?.email || email}.</p>
+      ) : (
+        <p className="text-sm text-muted">Not switched on yet (needs a sending domain). Until then, copy each invoice&apos;s private link and send it yourself.</p>
+      )}
+      <ChasersToggle on={!!b?.email_chasers} disabled={!emailReady()} />
+    </section>
+
+    <section className="card space-y-3">
+      <h2 className="h2">Card payments</h2>
+      {!stripeReady() ? (
+        <p className="text-sm text-muted">Not available yet.</p>
+      ) : b?.stripe_ready ? (
+        <p className="text-sm text-good">✓ Connected. Invoices show &ldquo;Pay now by card&rdquo; and are marked paid when the money comes in. Payments go to your own Stripe account.</p>
+      ) : (
+        <div className="space-y-2 text-sm">
+          <p className="text-muted">Let clients pay invoices by card. You connect your own Stripe account (free to set up; Stripe charges per payment) and the money goes straight to you.</p>
+          <div className="flex gap-2">
+            <form action={connectStripe}>
+              <Submit className="btn">{b?.stripe_account_id ? "Finish setting up Stripe" : "Connect Stripe"}</Submit>
+            </form>
+            {b?.stripe_account_id && (
+              <form action={refreshStripe}>
+                <Submit className="btn-quiet">Check again</Submit>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+
+    <section className="card space-y-3">
+      <h2 className="h2">Calendar feed</h2>
+      <p className="text-sm text-muted">
+        Add your diary to Google, Apple or Outlook Calendar: to-dos, reminders, deadlines, invoices due and tax dates. In Google Calendar: Other calendars → + → From URL.
+      </p>
+      <div className="flex gap-1.5">
+        <input readOnly value={calUrl} className="input font-mono text-xs" aria-label="Calendar feed address" />
+        <CopyButton text={calUrl} />
+      </div>
+      <form action={newCalendarLink}>
+        <ConfirmSubmit className="btn-quiet px-2 py-1 text-xs" message="Make a new address? Calendars using the old one stop updating.">
+          New address
+        </ConfirmSubmit>
+      </form>
+    </section>
+
+    <section className="card flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="h2">Export for your accountant</h2>
+        <p className="text-sm text-muted">Invoices, money in and out, the tax summary and your receipts, for any year.</p>
+      </div>
+      <Link href="/app/export" className="btn-quiet">
+        Export
+      </Link>
+    </section>
 
     <form action={signOut} className="flex flex-wrap items-center gap-3 border-t border-line pt-6 text-sm">
       <span className="text-muted">Signed in as {email}</span>

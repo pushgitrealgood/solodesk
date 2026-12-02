@@ -110,7 +110,6 @@ export async function Home() {
 
 
       <div className="flex flex-wrap items-start gap-2">
-        <span className="py-1 text-sm text-muted">Quick add</span>
         <Reveal label="+ Reminder">
           <ReminderForm options={forOptions((clients ?? []).filter((c) => c.status !== "past"), live)} defaultDate={today} />
         </Reveal>

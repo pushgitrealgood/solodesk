@@ -12,7 +12,10 @@ type ProjectRef = { id: string; name: string; clients: { name: string } | null }
 export async function loadActivity(supabase: Db) {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const today = todayIso();
-  const [{ data: proofs }, { data: comments }, { data: quotes }, { data: ticked }, { data: tasks }, { data: invoices }] = await Promise.all([
+  const [{ data: viewedInv }, { data: viewedQuotes }, { data: bounced }, { data: proofs }, { data: comments }, { data: quotes }, { data: ticked }, { data: tasks }, { data: invoices }] = await Promise.all([
+    supabase.from("invoices").select("id, number, viewed_at, view_count, clients(name)").not("viewed_at", "is", null).gte("viewed_at", since).limit(30),
+    supabase.from("quotes").select("id, number, viewed_at, clients(name)").not("viewed_at", "is", null).gte("viewed_at", since).limit(30),
+    supabase.from("emails").select("to_email, subject, status, created_at, invoice_id, quote_id").in("status", ["bounced", "complained", "failed"]).gte("created_at", since).limit(30),
     supabase.from("proofs").select("version, status, responded_by, responded_at, projects(id, name, clients(name))").not("responded_at", "is", null).gte("responded_at", since).limit(30),
     supabase.from("proof_comments").select("body, author, created_at, proofs(version, projects(id, name, clients(name)))").eq("from_client", true).eq("is_change", false).gte("created_at", since).limit(30),
     supabase.from("quotes").select("id, number, title, status, accepted_by, responded_at, clients(name)").not("responded_at", "is", null).gte("responded_at", since).limit(30),
@@ -24,6 +27,21 @@ export async function loadActivity(supabase: Db) {
   const clip = (s: string) => (s.length > 90 ? `${s.slice(0, 90)}…` : s);
 
   const items: ActivityItem[] = [
+    ...(viewedInv ?? []).map((i) => ({
+      at: i.viewed_at!,
+      text: `${(i.clients as unknown as { name: string } | null)?.name ?? "Client"} opened invoice ${i.number}`,
+      sub: `${i.view_count}× in total`,
+      href: `/app/invoices/${i.id}`,
+      tone: "muted" as const,
+    })),
+    ...(viewedQuotes ?? []).map((q) => ({ at: q.viewed_at!, text: `${(q.clients as unknown as { name: string } | null)?.name ?? "Client"} opened quote ${q.number}`, sub: "", href: `/app/quotes/${q.id}`, tone: "muted" as const })),
+    ...(bounced ?? []).map((e) => ({
+      at: e.created_at,
+      text: e.status === "bounced" ? `Email to ${e.to_email} bounced: check the address` : e.status === "complained" ? `${e.to_email} marked your email as spam` : `Email to ${e.to_email} didn't send`,
+      sub: e.subject,
+      href: e.invoice_id ? `/app/invoices/${e.invoice_id}` : e.quote_id ? `/app/quotes/${e.quote_id}` : "/app",
+      tone: "bad" as const,
+    })),
     ...(proofs ?? []).map((x) => {
       const p = x.projects as unknown as ProjectRef;
       return {

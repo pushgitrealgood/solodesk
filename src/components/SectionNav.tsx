@@ -8,12 +8,12 @@ import type { SectionDef } from "@/lib/sections";
 import { Icon } from "./Icon";
 
 /**
- * The overview pages in the sidebar: drag ⋮⋮ to reorder (mouse or touch), the eye to take one off the menu and Home (back in Settings → Menu).
+ * The sidebar pages: drag ⋮⋮ to reorder (mouse or touch). Hide or show them in Account → Menu.
  * Order and hidden pages are saved to the account.
  */
 export function SectionNav({ scope, sections, hidden: initialHidden, paths, match }: { scope: "overview" | "client"; sections: SectionDef[]; hidden: string[]; paths: Record<string, string>; match: Record<string, string[]> }) {
   const [order, setOrder] = useState(sections.map((s) => s.id));
-  const [hidden, setHidden] = useState(initialHidden);
+  const [hidden] = useState(initialHidden);
   const [dragging, setDragging] = useState<string | null>(null);
   const [, start] = useTransition();
   const list = useRef<HTMLUListElement>(null);
@@ -49,11 +49,6 @@ export function SectionNav({ scope, sections, hidden: initialHidden, paths, matc
     setDragging(null);
     save(order, hidden);
   };
-  const toggle = (id: string) => {
-    const h = hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id];
-    setHidden(h);
-    save(order, h);
-  };
 
   return (
     <div className="space-y-0.5">
@@ -75,18 +70,6 @@ export function SectionNav({ scope, sections, hidden: initialHidden, paths, matc
               <Icon name={id === "money" ? "money" : id} className={`size-4 shrink-0 ${active === id ? "text-brand" : ""}`} />
               <span className="truncate">{label(id)}</span>
             </Link>
-            <button
-              type="button"
-              onClick={() => toggle(id)}
-              aria-label={`Hide ${label(id)}`}
-              title="Hide from the menu (bring it back in Settings)"
-              className="absolute right-1 grid size-7 place-items-center rounded text-muted opacity-60 hover:text-ink md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
-            >
-              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12" />
-                <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6" />
-              </svg>
-            </button>
           </li>
         ))}
       </ul>

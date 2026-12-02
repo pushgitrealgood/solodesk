@@ -45,12 +45,32 @@ export function RichText({ text }: { text: string }) {
       );
     list = [];
   };
-  text.split(/\r?\n/).forEach((line, i) => {
+  let para: string[] = [];
+  const flushPara = () => {
+    if (para.length)
+      blocks.push(
+        <p key={`p${blocks.length}`}>
+          {para.map((l, i) => (
+            <Fragment key={i}>
+              {i > 0 && <br />}
+              {inline(l, `p${blocks.length}-${i}`)}
+            </Fragment>
+          ))}
+        </p>,
+      );
+    para = [];
+  };
+  text.split(/\r?\n/).forEach((line) => {
     const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
-    if (bullet) return list.push(bullet[1]);
+    if (bullet) {
+      flushPara();
+      return list.push(bullet[1]);
+    }
     flush();
-    blocks.push(line.trim() ? <p key={`p${i}`}>{inline(line, `p${i}`)}</p> : <Fragment key={`b${i}`} />);
+    if (line.trim()) para.push(line);
+    else flushPara();
   });
+  flushPara();
   flush();
   return <div className="space-y-1 break-words">{blocks}</div>;
 }

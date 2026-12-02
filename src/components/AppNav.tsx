@@ -12,17 +12,13 @@ const item = "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[15px] md:py
 const on = "bg-white font-semibold text-ink shadow-[0_0_0_1px_var(--color-line)]";
 const off = "text-muted hover:bg-white/70 hover:text-ink";
 
-/** The sidebar: Home, Clients, then the pages you can reorder or hide (Diary, Money, Time). */
+/** The sidebar: Home, then the pages you can reorder (Clients, Diary, Money, Time), then pinned projects. */
 export function AppNav({ overview, pinned = [] }: { overview: { sections: SectionDef[]; hidden: string[] }; pinned?: { id: string; name: string; client: string }[] }) {
   const path = usePathname();
-  const clientsActive = path.startsWith("/app/clients") || path.startsWith("/app/projects");
   return (
     <nav className="flex min-h-0 flex-1 flex-col gap-0.5 text-sm">
       <Link href="/app" className={`${item} ${path === "/app" ? on : off}`}>
         <Icon name="home" className={`size-4 ${path === "/app" ? "text-brand" : ""}`} /> Home
-      </Link>
-      <Link href="/app/clients" className={`${item} ${clientsActive ? on : off}`}>
-        <Icon name="clients" className={`size-4 ${clientsActive ? "text-brand" : ""}`} /> Clients
       </Link>
       <SectionNav scope="overview" sections={overview.sections} hidden={overview.hidden} paths={OVERVIEW_PATH} match={OVERVIEW_MATCH} />
       {pinned.length > 0 && (
