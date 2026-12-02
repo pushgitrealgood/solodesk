@@ -8,6 +8,11 @@ export type Feature = "unlimited_clients" | "client_pages" | "email" | "calendar
 /** A line on a plan card; `more` opens underneath when clicked, to say what it really means. */
 export type PlanPoint = { text: string; more?: string };
 
+const PROJECTS_POINT: PlanPoint = {
+  text: "Projects, to-dos, diary and time",
+  more: "Projects priced fixed, by line item or by the hour, to-dos with due dates, a diary of everything due, and a timer you can invoice from.",
+};
+
 export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: number; blurb: string; features: Feature[]; points: PlanPoint[] }> = {
   free: {
     name: "Free",
@@ -17,7 +22,7 @@ export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: numb
     features: [],
     points: [
       { text: "Up to 3 active clients", more: "Move finished clients to Past to make room. Nothing is deleted." },
-      { text: "Projects, to-dos, diary and time", more: "Projects priced fixed, by line item or by the hour, to-dos with due dates, a diary of everything due, and a timer you can invoice from." },
+      PROJECTS_POINT,
       { text: "Invoices and quotes", more: "Print or save as PDF, or send a private link. Clients accept quotes online, which can create the project and a deposit invoice." },
       { text: "Money in and out, Self Assessment or Corporation Tax", more: "Log spending in one line or import a bank statement, add receipts, and see the tax and NI to put aside, box by box." },
       { text: "A client page for 1 client", more: "A private page, opened with a PIN, where the client follows their projects, approves work and sees invoices." },
@@ -32,6 +37,7 @@ export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: numb
     features: ["unlimited_clients", "client_pages", "email", "calendar", "export", "recurring", "late_fees"],
     points: [
       { text: "Unlimited clients and client pages" },
+      PROJECTS_POINT,
       {
         text: "Approvals with change checklists",
         more: "Share a design (Figma, image or PDF), a website or a document. Clients approve it or list changes, which become a checklist you tick off, and every version and reply stays in one conversation.",
