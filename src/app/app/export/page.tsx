@@ -47,6 +47,21 @@ export default async function ExportPage({ searchParams }: PageProps<"/app/expor
         {file("money.csv", "Money in and out", "Every line with category, tax box, client, project and its receipt file name")}
         {file("tax-summary.csv", business?.business_type === "limited" ? "Corporation Tax summary" : "Self Assessment summary", business?.business_type === "limited" ? "Profit and estimated Corporation Tax" : "Your SA103S boxes, profit and the tax estimate")}
         {file("receipts.zip", "Receipts", "Every receipt photo or PDF you attached, named by date")}
+        {business?.business_type !== "limited" && (
+          <li className="flex flex-wrap items-center gap-3 border-b border-line py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">HMRC quarterly updates (Making Tax Digital)</span>
+              <span className="block text-sm text-muted">Year-to-date figures in HMRC&apos;s categories, one file per quarter, for MTD or bridging software</span>
+            </span>
+            <span className="flex gap-1.5">
+              {[1, 2, 3, 4].map((q) => (
+                <a key={q} href={`/app/export/hmrc-quarterly-update.csv?year=${year}&q=${q}`} className="btn-quiet px-2.5" download>
+                  Q{q}
+                </a>
+              ))}
+            </span>
+          </li>
+        )}
       </ul>
     </div>
   );

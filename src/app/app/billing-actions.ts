@@ -35,11 +35,30 @@ export async function startCheckout(plan: Exclude<PlanId, "free">, interval: "mo
   redirect(session.url);
 }
 
-/** Manage billing: Stripe's customer portal (change plan, card, invoices, cancel). */
-export async function openBillingPortal() {
+/** Manage billing: Stripe's customer portal (change plan, card, invoices, cancel). `cancel` opens straight on "Cancel your plan". */
+export async function openBillingPortal(flow?: "cancel") {
   const { supabase, userId } = await requireUser();
-  const { data: biz } = await supabase.from("businesses").select("stripe_customer_id").eq("owner_id", userId).maybeSingle();
+  const { data: biz } = await supabase.from("businesses").select("stripe_customer_id, stripe_subscription_id").eq("owner_id", userId).maybeSingle();
   if (!biz?.stripe_customer_id || !process.env.STRIPE_SECRET_KEY) redirect("/app/billing");
-  const session = await stripe<{ url: string }>("billing_portal/sessions", { customer: biz.stripe_customer_id, return_url: `${await siteUrl()}/app/billing` });
+  const back = `${await siteUrl()}/app/billing`;
+  const cancel =
+    flow === "cancel" && biz.stripe_subscription_id
+      ? {
+          "flow_data[type]": "subscription_cancel",
+          "flow_data[subscription_cancel][subscription]": biz.stripe_subscription_id,
+          "flow_data[after_completion][type]": "redirect",
+          "flow_data[after_completion][redirect][return_url]": `${back}?cancelled=1`,
+        }
+      : {};
+  const session = await stripe<{ url: string }>("billing_portal/sessions", { customer: biz.stripe_customer_id, return_url: back, ...cancel });
   redirect(session.url);
+}
+
+/** Back to Free for a paid plan with no Stripe subscription behind it (set by hand, e.g. a gift or a test account). Subscribers cancel in Stripe. */
+export async function switchToFree() {
+  const { supabase, userId } = await requireUser();
+  const { data: biz } = await supabase.from("businesses").select("plan, plan_status, stripe_subscription_id").eq("owner_id", userId).maybeSingle();
+  if (biz?.stripe_subscription_id && ["active", "trialing", "past_due"].includes(biz.plan_status ?? "")) redirect("/app/billing");
+  await createAdminClient().from("businesses").update({ plan: "free" }).eq("owner_id", userId);
+  redirect("/app/billing?cancelled=1");
 }

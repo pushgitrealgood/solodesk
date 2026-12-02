@@ -16,6 +16,8 @@ export interface Business {
   calendar_token: string;
   email_chasers: boolean;
   email_on: boolean;
+  mtd_on: boolean;
+  mtd_calendar: boolean;
   chaser_days: number[];
   stripe_account_id: string | null;
   stripe_ready: boolean;
@@ -51,6 +53,8 @@ export interface Prefs {
   cleared_at?: string;
   /** Projects pinned to the sidebar, in order. */
   pinned?: string[];
+  /** Making Tax Digital quarters marked as sent: "2026-q1" → when. */
+  mtd_sent?: Record<string, string>;
 }
 
 export type ClientStatus = "lead" | "active" | "past";

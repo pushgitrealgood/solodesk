@@ -1,11 +1,11 @@
 import { AccountTabs } from "@/components/AccountTabs";
 import { PlanPoints } from "@/components/PlanPoints";
-import { Submit } from "@/components/ui";
+import { ConfirmSubmit, Submit } from "@/components/ui";
 import { date } from "@/lib/format";
 import { currentPlan, PLANS, priceEnv, TRIAL_DAYS, type PlanId } from "@/lib/plans";
 import { requireUser } from "@/lib/supabase/server";
 import { storageAllowance } from "../actions";
-import { openBillingPortal, startCheckout } from "../billing-actions";
+import { openBillingPortal, startCheckout, switchToFree } from "../billing-actions";
 
 const fmtBytes = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${Math.round(n / 1024 ** 2)} MB` : `${Math.max(0, Math.round(n / 1024))} KB`);
 
@@ -29,6 +29,8 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
   const sp = await searchParams;
   const { data: biz } = await supabase.from("businesses").select("plan, plan_status, plan_renews_at, stripe_customer_id, stripe_subscription_id").eq("owner_id", userId).maybeSingle();
   const plan = currentPlan(biz);
+  // a real Stripe subscription (plan changes and cancelling go through Stripe); otherwise a paid plan was set by hand
+  const subscribed = plan !== "free" && !!biz?.stripe_subscription_id;
   const live = !!process.env.STRIPE_SECRET_KEY;
   const limit = typeof sp.limit === "string" ? LIMIT_NOTE[sp.limit] : null;
   const storage = await storageAllowance();
@@ -46,12 +48,17 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
           </p>
         </div>
         {biz?.stripe_customer_id && live && (
-          <form action={openBillingPortal}>
+          <form action={openBillingPortal.bind(null, undefined)}>
             <Submit className="btn-quiet">Manage billing</Submit>
           </form>
         )}
       </div>
       {limit && <p className="rounded-md border border-brand/30 bg-brand-soft px-4 py-2.5 text-sm">{limit}</p>}
+      {sp.cancelled && (
+        <p className="rounded-md bg-paper px-4 py-2.5 text-sm">
+          {plan === "free" ? "You're on Free now. Everything you've added is still here." : "Cancelled. You keep your plan until the end of the period you've paid for, then move to Free. Everything you've added stays."}
+        </p>
+      )}
       {sp.done && <p className="rounded-md bg-good-soft px-4 py-2.5 text-sm text-good">Thank you! Your plan updates in a moment.</p>}
       {sp.error && <p className="rounded-md bg-bad-soft px-4 py-2.5 text-sm text-bad">Upgrading isn&apos;t available just yet.</p>}
 
@@ -74,17 +81,37 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
               <PlanPoints points={p.points} className="mt-4 flex-1" />
               <div className="mt-5 space-y-2">
                 {isCurrent ? (
-                  <p className="rounded-md bg-paper py-2 text-center text-sm font-medium">Your plan</p>
+                  <>
+                    <p className="rounded-md bg-paper py-2 text-center text-sm font-medium">Your plan</p>
+                    {id !== "free" &&
+                      (subscribed && live ? (
+                        <form action={openBillingPortal.bind(null, "cancel")}>
+                          <Submit className="w-full py-1 text-center text-xs text-muted hover:text-bad">Cancel plan</Submit>
+                        </form>
+                      ) : !subscribed ? (
+                        <form action={switchToFree}>
+                          <ConfirmSubmit className="w-full py-1 text-center text-xs text-muted hover:text-bad" message={`Move from ${p.name} to Free now?`}>
+                            Cancel plan
+                          </ConfirmSubmit>
+                        </form>
+                      ) : null)}
+                  </>
                 ) : id === "free" ? (
-                  biz?.stripe_customer_id && live ? (
-                    <form action={openBillingPortal}>
+                  plan === "free" ? null : subscribed && live ? (
+                    <form action={openBillingPortal.bind(null, "cancel")}>
                       <Submit className="btn-quiet w-full">Switch to Free</Submit>
+                    </form>
+                  ) : !subscribed ? (
+                    <form action={switchToFree}>
+                      <ConfirmSubmit className="btn-quiet w-full" message="Move to Free now?">
+                        Switch to Free
+                      </ConfirmSubmit>
                     </form>
                   ) : null
                 ) : !live || !priceEnv(id, "monthly") ? (
                   <p className="rounded-md bg-paper py-2 text-center text-sm text-muted">Coming soon</p>
-                ) : plan !== "free" && biz?.stripe_customer_id ? (
-                  <form action={openBillingPortal}>
+                ) : subscribed ? (
+                  <form action={openBillingPortal.bind(null, undefined)}>
                     <Submit className="btn w-full">Switch to {p.name}</Submit>
                   </form>
                 ) : (
@@ -120,7 +147,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
         </div>
         <p className="text-xs text-muted">Approvals, receipts and your logo.</p>
       </div>
-      <p className="text-xs text-muted">Prices include no VAT yet. Cancel any time from Manage billing; you keep everything on Free.</p>
+      <p className="text-xs text-muted">Prices include no VAT yet. Cancel any time with Cancel plan under your plan; you keep everything on Free.</p>
     </div>
   );
 }

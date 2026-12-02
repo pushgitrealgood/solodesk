@@ -1,0 +1,3 @@
+-- Making Tax Digital: signed up for quarterly updates (deadlines go in the diary), and calendar quarters instead of 6 Apr–5 Jul…
+alter table public.businesses add column mtd_on boolean not null default false;
+alter table public.businesses add column mtd_calendar boolean not null default false;

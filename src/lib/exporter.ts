@@ -12,7 +12,7 @@ const cell = (v: unknown) => {
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
-const csv = (rows: unknown[][]) => rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+export const csv = (rows: unknown[][]) => rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 
 /** The period an export covers: a tax year (sole trader) or the company's financial year (limited). */
 export function exportPeriod(business: Pick<Business, "business_type" | "year_end_month"> | null, startYear: number) {

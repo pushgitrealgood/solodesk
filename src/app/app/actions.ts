@@ -56,6 +56,8 @@ export async function saveBusiness(fd: FormData) {
       payment_terms_days: Math.min(365, Math.max(0, Math.floor(Number(str(fd, "payment_terms_days")) || 0))),
       student_loan_plan: ["plan1", "plan2", "plan4", "plan5", "postgrad"].includes(plan) ? plan : null,
       scottish_taxpayer: fd.get("scottish_taxpayer") === "on",
+      mtd_on: fd.get("mtd_on") === "on",
+      mtd_calendar: fd.get("mtd_calendar") === "on",
       business_type: str(fd, "business_type") === "limited" ? "limited" : "sole_trader",
       ...(/^#[0-9a-fA-F]{6}$/.test(str(fd, "brand_color")) ? { brand_color: str(fd, "brand_color") } : fd.has("brand_color") ? { brand_color: null } : {}),
       year_end_month: Math.min(12, Math.max(1, Math.floor(Number(str(fd, "year_end_month")) || 3))),
@@ -834,6 +836,19 @@ export async function setRunningNote(id: string, note: string) {
   const { supabase } = await requireUser();
   if (!uuid(id)) return;
   check(await supabase.from("time_entries").update({ note: note.trim().slice(0, 500) }).eq("id", id));
+  refresh();
+}
+
+/** Tax → Making Tax Digital: mark a quarterly update as sent to HMRC (or not). `key` is like "2026-q1". */
+export async function setMtdSent(key: string, sent: boolean) {
+  if (!/^\d{4}-q[1-4]$/.test(key)) return;
+  const { supabase, userId } = await requireUser();
+  const { data } = await supabase.from("businesses").select("prefs").eq("owner_id", userId).maybeSingle();
+  const prefs = { ...((data?.prefs as Record<string, unknown>) ?? {}) } as { mtd_sent?: Record<string, string> };
+  const marks = { ...(prefs.mtd_sent ?? {}) };
+  if (sent) marks[key] = new Date().toISOString();
+  else delete marks[key];
+  check(await supabase.from("businesses").upsert({ owner_id: userId, prefs: { ...prefs, mtd_sent: marks } }, { onConflict: "owner_id" }));
   refresh();
 }
 

@@ -35,6 +35,9 @@ import {
 } from "@/lib/tax";
 import type { Business, Invoice, Transaction } from "@/lib/types";
 import { forOptions, forValue } from "@/lib/forOptions";
+import { mtdKey, mtdQuarters } from "@/lib/mtd";
+import { can } from "@/lib/plans";
+import { MtdQuarters } from "./Mtd";
 import { deleteTransaction, setTransactionCategory, setTransactionFor } from "./actions";
 
 
@@ -98,6 +101,7 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
     if (s !== "all") q.set("show", s);
     return `${base}${q.toString() ? `?${q}` : ""}`;
   };
+  const isCompanyEarly = business?.business_type === "limited";
   const deadlines = [
     { date: year.poa1Due, label: `1st payment on account for ${year.label}, plus last year's balance` },
     { date: year.poa2Due, label: `2nd payment on account for ${year.label}` },
@@ -106,6 +110,28 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
       label: `File the ${year.label} return and pay the rest${est.paymentOnAccount > 0 ? `, plus about ${money0(est.paymentOnAccount)} on account for ${taxYear(startYear + 1).label}` : ""}`,
     },
   ];
+  // Making Tax Digital: quarterly updates (year-to-date figures), with their deadlines in the diary once you've said you're signed up
+  const mtdQs = mtdQuarters(startYear, !!business?.mtd_calendar);
+  const mtdSent = business?.prefs?.mtd_sent ?? {};
+  const { data: mtdRange } = business?.mtd_calendar && !isCompanyEarly
+    ? await supabase.from("transactions").select("kind, date, amount, category").gte("date", mtdQs[0].ytdFrom).lte("date", mtdQs[3].to).returns<Transaction[]>()
+    : { data: null };
+  const mtdTxns = mtdRange ?? txns ?? [];
+  if (business?.mtd_on && !isCompanyEarly) {
+    for (const q of mtdQs) deadlines.push({ date: q.due, label: `Making Tax Digital: send your Q${q.n} update (to ${date(q.to)})${mtdSent[mtdKey(startYear, q.n)] ? ", sent" : ""}` });
+    deadlines.sort((x, y) => x.date.localeCompare(y.date));
+  }
+  const mtdApplies =
+    `Income ${running ? "heading for" : "was"} ${money0(qualifyingIncome)}: ` +
+    (qualifyingIncome > 50_000
+      ? "over £50,000, so quarterly updates apply now."
+      : qualifyingIncome > 30_000
+        ? "over £30,000, so they apply from April 2027."
+        : qualifyingIncome > 20_000
+          ? "over £20,000, so they apply from April 2028."
+          : "under £20,000, so they don't apply yet (you can still use these figures).");
+  const mtdNext = mtdQs.find((q) => !mtdSent[mtdKey(startYear, q.n)] && q.due >= today);
+  const mtdMeta = mtdNext ? `Q${mtdNext.n} due ${date(mtdNext.due)}` : "All sent";
   const nextDeadline = deadlines.find((d) => d.date >= today);
   const unpaidMeta = unpaid.length ? `${unpaid.length} unpaid (${money0(owed)})` : (invoices ?? []).some((i) => i.status === "paid") ? "All paid" : "Nothing sent yet";
   const invoiceMeta = [unpaidMeta, overdue.length ? `${overdue.length} overdue` : "", `${(invoices ?? []).filter((i) => i.status === "draft").length || "no"} drafts`]
@@ -331,6 +357,7 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
         </div>
       </Section>
     ) : (
+      <>
         <Section id="tax" title={`Tax · Self Assessment ${year.label}`} meta={`${money0(est.total)} tax and NI${running ? " so far" : ""}${nextDeadline ? ` · next: ${date(nextDeadline.date)}` : ""}`}>
           <div>
             <p className="text-sm text-muted">
@@ -389,20 +416,7 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
             </div>
           </div>
 
-          <div className="grid gap-x-8 gap-y-4 border-t border-line pt-4 text-sm sm:grid-cols-3">
-            <div>
-              <p className="font-semibold">Making Tax Digital</p>
-              <p className="text-muted">
-                Income {running ? "heading for" : "was"} {money0(qualifyingIncome)}:{" "}
-                {qualifyingIncome > 50_000
-                  ? "over £50,000, so quarterly updates apply now."
-                  : qualifyingIncome > 30_000
-                    ? "over £30,000, so it applies from April 2027."
-                    : qualifyingIncome > 20_000
-                      ? "over £20,000, so it applies from April 2028."
-                      : "under £20,000, so it doesn't apply yet."}
-              </p>
-            </div>
+          <div className="grid gap-x-8 gap-y-4 border-t border-line pt-4 text-sm sm:grid-cols-2">
             <div>
               <p className="font-semibold">VAT</p>
               <p className="text-muted">
@@ -429,6 +443,25 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
           </div>
           <p className="text-xs text-muted">Rates: {RATES.label}, England, Wales and NI. Cash basis: income counts when paid to you, expenses when you pay.</p>
         </Section>
+        <Section id="mtd" title={`Making Tax Digital · ${year.label}`} meta={mtdMeta}>
+          <MtdQuarters
+            startYear={startYear}
+            txns={mtdTxns}
+            calendar={!!business?.mtd_calendar}
+            signedUp={!!business?.mtd_on}
+            sent={mtdSent}
+            today={today}
+            focus={Number(sp.mtdq) || undefined}
+            hrefFor={(n) => {
+              const q = new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === "string") as [string, string][]);
+              q.set("mtdq", String(n));
+              return `${base}?${q}#mtd`;
+            }}
+            canExport={can(business, "export")}
+            applies={mtdApplies}
+          />
+        </Section>
+      </>
     ),
   };
 

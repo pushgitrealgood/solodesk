@@ -1,6 +1,7 @@
 import { can } from "@/lib/plans";
 import { siteUrl } from "@/lib/site";
 import { companyYear, currentTaxYear, taxYear } from "@/lib/tax";
+import { mtdQuarters } from "@/lib/mtd";
 import { createAdminClient } from "@/lib/supabase/server";
 
 type Ev = { uid: string; date: string; title: string; description?: string; url?: string };
@@ -20,7 +21,7 @@ export async function GET(_req: Request, { params }: RouteContext<"/cal/[token]"
   const clean = token.replace(/\.ics$/, "");
   if (!/^[a-f0-9]{32}$/.test(clean)) return new Response("Not found", { status: 404 });
   const db = createAdminClient();
-  const { data: biz } = await db.from("businesses").select("owner_id, name, business_type, year_end_month, plan, plan_status").eq("calendar_token", clean).maybeSingle();
+  const { data: biz } = await db.from("businesses").select("owner_id, name, business_type, year_end_month, plan, plan_status, mtd_on, mtd_calendar").eq("calendar_token", clean).maybeSingle();
   if (!biz) return new Response("Not found", { status: 404 });
   if (!can(biz, "calendar")) return new Response("The calendar feed is on the Solo plan", { status: 402 });
   const owner = biz.owner_id;
@@ -59,6 +60,9 @@ export async function GET(_req: Request, { params }: RouteContext<"/cal/[token]"
     ev.push({ uid: `sa-poa1-${y.startYear}`, date: y.poa1Due, title: "Self Assessment: pay balance + 1st payment on account" });
     ev.push({ uid: `sa-poa2-${y.startYear}`, date: y.poa2Due, title: "Self Assessment: 2nd payment on account" });
     ev.push({ uid: `sa-file-${y.startYear}`, date: y.filingDeadline, title: `File your ${y.label} tax return` });
+    if (biz.mtd_on)
+      for (const q of mtdQuarters(y.startYear, !!biz.mtd_calendar))
+        ev.push({ uid: `mtd-${y.startYear}-q${q.n}`, date: q.due, title: `Making Tax Digital: send your Q${q.n} update`, description: `Year to date, to ${q.to}. Figures: DeskPop → Money → Tax.` });
   }
 
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");

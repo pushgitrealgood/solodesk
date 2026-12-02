@@ -127,6 +127,23 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" name="scottish_taxpayer" defaultChecked={b?.scottish_taxpayer} className="accent-brand" /> I live in Scotland
         </label>
+        <div className="space-y-2 border-t border-line pt-3 text-sm sm:col-span-2">
+          <p className="font-medium">Making Tax Digital (sole traders)</p>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" name="mtd_on" defaultChecked={b?.mtd_on} className="mt-0.5 accent-brand" />
+            <span>
+              I send HMRC quarterly updates
+              <span className="block text-xs text-muted">Puts the quarterly deadlines in your diary and calendar feed.</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" name="mtd_calendar" defaultChecked={b?.mtd_calendar} className="mt-0.5 accent-brand" />
+            <span>
+              I use calendar quarters
+              <span className="block text-xs text-muted">1 Apr–30 Jun, 1 Jul–30 Sep… instead of HMRC&apos;s standard 6 Apr–5 Jul, 6 Jul–5 Oct… (choose the same in your MTD software).</span>
+            </span>
+          </label>
+        </div>
       </section>
 
       <Submit>Save settings</Submit>
