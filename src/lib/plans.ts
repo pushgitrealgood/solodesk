@@ -71,7 +71,7 @@ export const PLANS: Record<PlanId, { name: string; monthly: number; yearly: numb
       },
       { text: "Your brand colour, no DeskPop branding", more: "Client pages, shared invoices and emails use your logo and colour, with no \"via DeskPop\" anywhere." },
       { text: "50 GB for files and receipts" },
-      { text: "Priority support", more: "Your emails go to the front of the queue." },
+      { text: "Priority support" },
     ],
   },
 };
