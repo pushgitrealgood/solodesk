@@ -13,6 +13,7 @@ import { date, hm, money, money0, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import { PROJECT_STATUS, type Client, type Invoice, type Project, type ProjectStatus, type Proof, type Task, type TimeEntry } from "@/lib/types";
 import { TimePanel } from "../../clients/[id]/ProjectExtras";
+import { Timer } from "@/components/Timer";
 import { ProjectProofs } from "./ProjectProofs";
 import { addTask, deleteProject, deleteTask, setProjectStatus, toggleTask, updateProject } from "../../actions";
 
@@ -42,7 +43,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     p.client_id ? supabase.from("clients").select("*").eq("id", p.client_id).maybeSingle<Client>() : Promise.resolve({ data: null }),
     supabase.from("tasks").select("*").eq("project_id", id).order("done").order("position").returns<Task[]>(),
     supabase.from("proofs").select("*").eq("project_id", id).returns<Proof[]>(),
-    supabase.from("time_entries").select("*").eq("project_id", id).returns<TimeEntry[]>(),
+    supabase.from("time_entries").select("*, task:tasks(title)").eq("project_id", id).returns<TimeEntry[]>(),
     supabase.from("invoices").select("id, number, total, status, issue_date, due_date, paid_date").eq("project_id", id).returns<Invoice[]>(),
     supabase.from("transactions").select("amount").eq("project_id", id).eq("kind", "expense"),
     supabase.from("quotes").select("id, number, status, responded_at, accepted_by").eq("project_id", id),
@@ -157,7 +158,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         <div className="grid gap-8 md:grid-cols-2">
           <div className="space-y-2">
             <h2 className="h2">Your to-dos</h2>
-            <TaskList tasks={mine} today={today} empty="Nothing on your list." />
+            <TaskList tasks={mine} today={today} empty="Nothing on your list." time={time ?? []} projectId={p.id} />
             <Reveal label="+ Add a to-do">
               <form action={addTask} className="space-y-2">
                 <input type="hidden" name="project_id" value={p.id} />
@@ -199,7 +200,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
 
       {tab === "proofs" && <ProjectProofs project={p} v={typeof sp.v === "string" ? sp.v : undefined} />}
 
-      {tab === "time" && <TimePanel project={p} entries={time ?? []} />}
+      {tab === "time" && <TimePanel project={p} entries={time ?? []} tasks={mine.filter((t) => !t.done)} />}
 
       {tab === "invoices" && (
         <div className="max-w-3xl space-y-3">
@@ -282,8 +283,11 @@ function Stat({ label, value, tone = "", note }: { label: string; value: string;
   );
 }
 
-function TaskList({ tasks, today, empty }: { tasks: Task[]; today: string; empty: string }) {
+/** A to-do list. Your own list (with `time`) also shows the time logged on each to-do and a timer to start on it. */
+function TaskList({ tasks, today, empty, time, projectId }: { tasks: Task[]; today: string; empty: string; time?: TimeEntry[]; projectId?: string }) {
   if (!tasks.length) return <p className="text-sm text-muted">{empty}</p>;
+  const logged = (id: string) => (time ?? []).filter((e) => e.task_id === id && !e.running_since).reduce((s, e) => s + e.minutes, 0);
+  const running = (time ?? []).find((e) => e.running_since);
   return (
     <ul className="divide-y divide-line border-y border-line">
       {tasks.map((t) => (
@@ -294,6 +298,16 @@ function TaskList({ tasks, today, empty }: { tasks: Task[]; today: string; empty
             {!t.visible_to_client && <span className="pill ml-1.5 bg-paper text-muted ring-1 ring-line">private</span>}
           </span>
           {t.due && !t.done && <span className={`text-xs ${t.due < today ? "font-medium text-bad" : "text-muted"}`}>{relDays(t.due)}</span>}
+          {time && logged(t.id) > 0 && (
+            <Link href="?tab=time" className="text-xs text-muted tabular-nums hover:text-ink" title="Time logged on this to-do">
+              {hm(logged(t.id))} h
+            </Link>
+          )}
+          {time && projectId && (running?.task_id === t.id || !t.done) && (
+            <span className={running?.task_id === t.id ? "" : "opacity-0 transition group-hover:opacity-100 focus-within:opacity-100"}>
+              <Timer projectId={projectId} taskId={t.id} runningSince={running?.task_id === t.id ? running.running_since : null} baseMinutes={running?.task_id === t.id ? running.minutes : 0} compact />
+            </span>
+          )}
           <span className="opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
             <ActionButton action={deleteTask.bind(null, t.id)} className="btn-danger px-1.5 py-0 text-xs">
               ✕

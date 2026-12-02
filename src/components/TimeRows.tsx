@@ -58,7 +58,10 @@ export function TimeRows({ entries }: { entries: TimeEntry[] }) {
             <tr key={e.id} className="group">
               <td className="w-28 whitespace-nowrap text-muted">{date(e.date)}</td>
               <td className="w-16 tabular-nums">{hm(e.minutes)}</td>
-              <td className="text-muted">{e.note || <span className="text-muted/60">—</span>}</td>
+              <td className="text-muted">
+                {e.task?.title && <span className="mr-1.5 text-ink">{e.task.title}</span>}
+                {e.note || (!e.task?.title && <span className="text-muted/60">—</span>)}
+              </td>
               <td className="w-32 text-right whitespace-nowrap">
                 {e.invoice_id ? (
                   <a href={`/app/invoices/${e.invoice_id}`} className="text-xs text-muted hover:text-brand">

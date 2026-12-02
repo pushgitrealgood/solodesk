@@ -704,11 +704,12 @@ async function stopRunning(supabase: Awaited<ReturnType<typeof requireUser>>["su
   }
 }
 
-export async function startTimer(projectId: string) {
+/** Start the timer on a project, or on one of its to-dos (stops any other timer first). */
+export async function startTimer(projectId: string, taskId?: string) {
   const { supabase } = await requireUser();
   if (!uuid(projectId)) return;
   await stopRunning(supabase);
-  check(await supabase.from("time_entries").insert({ project_id: projectId, running_since: new Date().toISOString() }));
+  check(await supabase.from("time_entries").insert({ project_id: projectId, task_id: (taskId && uuid(taskId)) || null, running_since: new Date().toISOString() }));
   refresh();
 }
 
@@ -733,7 +734,7 @@ export async function addTime(fd: FormData) {
   const project_id = uuid(str(fd, "project_id"));
   const minutes = parseDuration(str(fd, "duration"));
   if (!project_id || minutes <= 0 || minutes > 24 * 60) throw new Error("Enter time like 1.5 or 1:30");
-  check(await supabase.from("time_entries").insert({ project_id, minutes, date: optionalDate(fd, "date") ?? undefined, note: str(fd, "note").slice(0, 500) }));
+  check(await supabase.from("time_entries").insert({ project_id, task_id: uuid(str(fd, "task_id")) || null, minutes, date: optionalDate(fd, "date") ?? undefined, note: str(fd, "note").slice(0, 500) }));
   refresh();
 }
 
@@ -750,11 +751,12 @@ export async function invoiceTime(projectId: string) {
   if (!uuid(projectId)) return;
   await stopRunning(supabase);
   const project = must(await supabase.from("projects").select("id, name, client_id, hourly_rate").eq("id", projectId).maybeSingle());
-  const { data: entries } = await supabase.from("time_entries").select("id, date, minutes, note").eq("project_id", projectId).is("invoice_id", null).gt("minutes", 0).order("date");
+  const { data: entries } = await supabase.from("time_entries").select("id, date, minutes, note, task:tasks(title)").eq("project_id", projectId).is("invoice_id", null).gt("minutes", 0).order("date")
+    .returns<{ id: string; date: string; minutes: number; note: string; task: { title: string } | null }[]>();
   if (!entries?.length) throw new Error("No time to invoice");
   const rate = Number(project.hourly_rate ?? 0);
   const items: InvoiceItem[] = entries.map((e) => ({
-    description: `${project.name}: ${e.note || "time"} (${e.date.split("-").reverse().join("/")})`,
+    description: `${project.name}: ${[e.task?.title, e.note].filter(Boolean).join(", ") || "time"} (${e.date.split("-").reverse().join("/")})`,
     quantity: Math.round((e.minutes / 60) * 100) / 100,
     unit_price: rate,
   }));

@@ -206,6 +206,10 @@ export interface TimeEntry {
   note: string;
   running_since: string | null;
   invoice_id: string | null;
+  /** The to-do this time was spent on, if any. */
+  task_id: string | null;
+  /** Joined in by queries that select `task:tasks(title)`. */
+  task?: { title: string } | null;
 }
 
 export const PROJECT_STATUS: Record<ProjectStatus, string> = {

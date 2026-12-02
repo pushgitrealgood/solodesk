@@ -18,7 +18,7 @@ export async function TimeSummary({ sp = {} }: { sp?: Record<string, string | st
   const clientId = typeof sp.client === "string" ? sp.client : "";
   const projectId = typeof sp.project === "string" ? sp.project : "";
   const [{ data: entries }, { data: running }, { data: projects }, { data: clients }] = await Promise.all([
-    supabase.from("time_entries").select("*").gte("date", range.from).lte("date", range.to).is("running_since", null).order("date", { ascending: false }).returns<TimeEntry[]>(),
+    supabase.from("time_entries").select("*, task:tasks(title)").gte("date", range.from).lte("date", range.to).is("running_since", null).order("date", { ascending: false }).returns<TimeEntry[]>(),
     supabase.from("time_entries").select("*").not("running_since", "is", null).limit(1).maybeSingle<TimeEntry>(),
     supabase.from("projects").select("id, name, client_id, status, hourly_rate").order("name"),
     supabase.from("clients").select("id, name").order("name"),
