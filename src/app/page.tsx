@@ -99,6 +99,7 @@ export default function Landing() {
                   <span className="text-3xl font-semibold tracking-tight">£{PLANS[id].monthly}</span>
                   <span className="text-sm text-muted">{PLANS[id].monthly ? " a month" : " forever"}</span>
                 </p>
+                {PLANS[id].yearly > 0 && <p className="text-xs text-muted">or £{PLANS[id].yearly} a year (2 months free)</p>}
                 <PlanPoints points={PLANS[id].points} className="mt-4" />
               </div>
             ))}
