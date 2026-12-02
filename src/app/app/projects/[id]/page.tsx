@@ -304,7 +304,7 @@ function TaskList({ tasks, today, empty, time, projectId }: { tasks: Task[]; tod
             </Link>
           )}
           {time && projectId && (running?.task_id === t.id || !t.done) && (
-            <span className={running?.task_id === t.id ? "" : "opacity-0 transition group-hover:opacity-100 focus-within:opacity-100"}>
+            <span className={running?.task_id === t.id ? "" : "transition md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"}>
               <Timer projectId={projectId} taskId={t.id} runningSince={running?.task_id === t.id ? running.running_since : null} baseMinutes={running?.task_id === t.id ? running.minutes : 0} compact />
             </span>
           )}
