@@ -7,7 +7,8 @@
 import { execFileSync } from "node:child_process";
 
 const KEY = process.env.STRIPE_SECRET_KEY;
-const SITE = process.env.SITE_URL ?? "https://getsolodesk.netlify.app";
+// Webhooks must point at the main domain: Stripe does not follow the old address's redirect.
+const SITE = process.env.SITE_URL ?? "https://deskpop.co.uk";
 const NETLIFY = process.argv.includes("--netlify");
 if (!KEY) {
   console.error("Set STRIPE_SECRET_KEY first (sk_test_… to start).");
