@@ -33,10 +33,14 @@ const PLANS = [
   { id: "pro", name: "DeskPop Pro", monthly: 1900, yearly: 19000 },
 ];
 const env = {};
+const products = [];
 
 for (const plan of PLANS) {
   const found = (await api("products/search", { query: `metadata['deskpop_plan']:'${plan.id}'` }, "GET")).data[0];
-  const product = found ?? (await api("products", { name: plan.name, "metadata[deskpop_plan]": plan.id }));
+  // search can lag a minute behind new products, so also look up by the prices' lookup keys before creating one
+  const byPrice = found ? null : (await api("prices", { "lookup_keys[0]": `deskpop_${plan.id}_monthly`, active: true, "expand[0]": "data.product" }, "GET")).data[0]?.product;
+  const product = found ?? byPrice ?? (await api("products", { name: plan.name, "metadata[deskpop_plan]": plan.id }));
+  products.push(product);
   for (const [interval, amount] of [
     ["month", plan.monthly],
     ["year", plan.yearly],
@@ -50,7 +54,6 @@ for (const plan of PLANS) {
 }
 
 const prices = Object.values(env);
-const products = await Promise.all(PLANS.map(async (p) => (await api("products/search", { query: `metadata['deskpop_plan']:'${p.id}'` }, "GET")).data[0]));
 await api("billing_portal/configurations", {
   "business_profile[headline]": "DeskPop: manage your plan",
   "features[invoice_history][enabled]": true,
@@ -86,8 +89,11 @@ for (const [connect, events, name] of [
 }
 
 if (NETLIFY) {
-  for (const [k, v] of Object.entries(env)) execFileSync("npx", ["--yes", "netlify-cli", "env:set", k, v, ...(k.includes("SECRET") ? ["--secret"] : [])], { stdio: "ignore" });
-  console.log(`✓ Set on Netlify: ${Object.keys(env).join(", ")}. Also set STRIPE_SECRET_KEY there yourself, then redeploy.`);
+  // NETLIFY_BIN: a Netlify CLI already signed in and linked to this folder (defaults to `netlify` on the PATH)
+  const bin = process.env.NETLIFY_BIN ?? "netlify";
+  env.STRIPE_SECRET_KEY = KEY;
+  for (const [k, v] of Object.entries(env)) execFileSync(bin, ["env:set", k, v], { stdio: "ignore" });
+  console.log(`✓ Set on Netlify: ${Object.keys(env).join(", ")}. Redeploy for them to take effect.`);
 } else {
   console.log("\nAdd these on Netlify (plus STRIPE_SECRET_KEY), then redeploy:");
   for (const [k, v] of Object.entries(env)) console.log(`${k}=${k.includes("SECRET") ? `${v.slice(0, 10)}…` : v}`);
