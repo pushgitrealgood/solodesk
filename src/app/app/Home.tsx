@@ -5,32 +5,30 @@ import { BusinessMark } from "@/components/BusinessMark";
 import { ReminderForm } from "@/components/DiaryCalendar";
 import { AddTransaction } from "@/components/MoneyForms";
 import { MonthBars } from "@/components/MonthBars";
-import { RangePicker } from "@/components/RangePicker";
 import { QuickInvoice } from "@/components/QuickInvoice";
 import { Reveal } from "@/components/Reveal";
 import { RunningNote } from "@/components/TimeRows";
 import { Timer } from "@/components/Timer";
 import { AutoCheck, Submit } from "@/components/ui";
 import { forOptions } from "@/lib/forOptions";
-import { date, hm, money, money0, pct, relDays } from "@/lib/format";
+import { date, hm, money, money0, relDays } from "@/lib/format";
 import { monthsBetween, resolveRange } from "@/lib/range";
 import { requireUser } from "@/lib/supabase/server";
-import { currentTaxYear, estimateTax, isoDaysFromToday, taxYear, todayIso, yearFigures } from "@/lib/tax";
+import { isoDaysFromToday, todayIso } from "@/lib/tax";
 import type { Business, Invoice, Project, Proof, ProofComment, Task, TimeEntry, Transaction } from "@/lib/types";
 import { startTimerFrom, toggleTask } from "./actions";
 
 /** Home: the period's numbers, then widgets for what needs you now, then every project on a timeline. */
-export async function Home({ sp }: { sp: Record<string, string | string[] | undefined> }) {
+export async function Home() {
   const { supabase, userId } = await requireUser();
   const today = todayIso();
-  const range = resolveRange(sp, today);
-  const ty = taxYear(currentTaxYear());
+  // Home's chart shows the tax year; the period picker and figures live on the Money page
+  const range = resolveRange({}, today);
   const monday = isoDaysFromToday(-((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
 
   const [
     { data: business },
     { data: txns },
-    { data: yearTxns },
     { data: unpaid },
     { data: projects },
     { data: clients },
@@ -41,7 +39,6 @@ export async function Home({ sp }: { sp: Record<string, string | string[] | unde
   ] = await Promise.all([
     supabase.from("businesses").select("*").eq("owner_id", userId).maybeSingle<Business>(),
     supabase.from("transactions").select("kind, date, amount, category").gte("date", range.from).lte("date", range.to).returns<Transaction[]>(),
-    supabase.from("transactions").select("kind, date, amount, category").gte("date", ty.from).lte("date", ty.to).returns<Transaction[]>(),
     supabase.from("invoices").select("id, number, total, due_date, status, client_id").eq("status", "sent").order("due_date").returns<Invoice[]>(),
     supabase.from("projects").select("*").in("status", ["enquiry", "quoted", "active", "on_hold"]).order("due", { nullsFirst: false }).returns<Project[]>(),
     supabase.from("clients").select("id, name, status").order("name"),
@@ -56,12 +53,6 @@ export async function Home({ sp }: { sp: Record<string, string | string[] | unde
   const greeting = `${hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}${firstName ? `, ${firstName}` : ""}`;
 
   // ── the period's numbers
-  const income = (txns ?? []).filter((t) => t.kind === "income").reduce((s, t) => s + Number(t.amount), 0);
-  const out = (txns ?? []).filter((t) => t.kind === "expense").reduce((s, t) => s + Number(t.amount), 0);
-  const profit = income - out;
-  const plan = business?.student_loan_plan ?? null;
-  const yearRate = estimateTax(yearFigures(ty.startYear, yearTxns ?? []).bestProfit, plan).effectiveRate;
-  const rate = yearRate || estimateTax(profit, plan).effectiveRate;
   const owed = (unpaid ?? []).reduce((s, i) => s + Number(i.total), 0);
   const overdue = (unpaid ?? []).filter((i) => i.due_date < today);
   // a tax year ends on 5 April: chart it April to March
@@ -111,21 +102,12 @@ export async function Home({ sp }: { sp: Record<string, string | string[] | unde
           <div>
             <h1 className="h1">{greeting}</h1>
             <p className="text-sm text-muted">
-              {business?.name ? `${business.name} · ` : ""}
-              {range.label}
+              {business?.name || "Here's what needs you today"}
             </p>
           </div>
         </div>
-        <RangePicker value={range.key} from={range.from} to={range.to} />
       </div>
 
-      <div className="stats">
-        <Stat label="Money in" value={money0(income)} />
-        <Stat label="Money out" value={money0(out)} />
-        <Stat label="Profit" value={money0(profit)} />
-        <Stat label="Put aside for tax" value={money0(Math.max(0, profit) * rate)} note={rate ? `${pct(rate)} of profit` : undefined} accent />
-        <Stat label="Unpaid now" value={money0(owed)} note={overdue.length ? `${overdue.length} overdue` : undefined} bad={overdue.length > 0} />
-      </div>
 
       <div className="flex flex-wrap items-start gap-2">
         <span className="py-1 text-sm text-muted">Quick add</span>
@@ -288,7 +270,9 @@ export async function Home({ sp }: { sp: Record<string, string | string[] | unde
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold">Money in and out</h2>
+        <h2 className="text-base font-semibold">
+          Money in and out <span className="text-sm font-normal text-muted">· {range.label}</span>
+        </h2>
         <MonthBars months={months} />
       </section>
     </div>
@@ -332,15 +316,5 @@ function ApprovalRow({ proof, name, client, children }: { proof: Proof; name: st
         {children}
       </Link>
     </li>
-  );
-}
-
-function Stat({ label, value, note, accent, bad }: { label: string; value: string; note?: string; accent?: boolean; bad?: boolean }) {
-  return (
-    <div className="stat">
-      <p className="stat-label">{label}</p>
-      <p className={`stat-value ${accent ? "text-brand" : ""}`}>{value}</p>
-      {note && <p className={`text-xs ${bad ? "font-medium text-bad" : "text-muted"}`}>{note}</p>}
-    </div>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { Icon } from "./Icon";
-import { PinButton } from "./PinButton";
 export { Icon } from "./Icon";
 
 import Link from "next/link";
@@ -28,20 +27,19 @@ export function AppNav({ overview, pinned = [] }: { overview: { sections: Sectio
       <SectionNav scope="overview" sections={overview.sections} hidden={overview.hidden} paths={OVERVIEW_PATH} match={OVERVIEW_MATCH} />
       {pinned.length > 0 && (
         <div className="mt-4">
-          <p className="px-2.5 pb-1 text-xs font-medium text-muted">Pinned</p>
+          <p className="px-2.5 pb-1 text-xs font-medium text-muted">Projects</p>
           <ul>
             {pinned.map((p) => {
               const active = path.startsWith(`/app/projects/${p.id}`);
               return (
-                <li key={p.id} className="group relative">
+                <li key={p.id}>
                   <Link
                     href={`/app/projects/${p.id}`}
                     title={p.client ? `${p.name} · ${p.client}` : p.name}
-                    className={`block truncate px-2.5 py-1 pr-7 text-[15px] md:text-sm ${active ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}
+                    className={`block truncate px-2.5 py-1 text-[15px] md:text-sm ${active ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}
                   >
                     {p.name}
                   </Link>
-                  <PinButton projectId={p.id} pinned compact />
                 </li>
               );
             })}

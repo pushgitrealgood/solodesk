@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ReceiptButton } from "@/components/Uploads";
 import { MONEY_TABS, OVERVIEW_PATH } from "@/lib/sections";
+import { resolveRange } from "@/lib/range";
+import { RangePicker } from "@/components/RangePicker";
 import { Diary } from "./Diary";
 import { TimeSummary } from "./TimeSummary";
 import { InvoiceBadge } from "@/components/badges";
@@ -15,7 +17,10 @@ import { date, money, money0, pct, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import {
   categoryBox,
+  companyYear,
+  corporationTax,
   currentTaxYear,
+  taxYearOfDate,
   estimateTax,
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
@@ -38,18 +43,21 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
   const { supabase, userId } = await requireUser();
   const base = MONEY_TABS.find((t) => t.id === section)?.path ?? OVERVIEW_PATH[section] ?? "/app";
   const current = currentTaxYear();
-  const startYear = Number(sp.year) >= 2000 && Number(sp.year) <= current ? Number(sp.year) : current;
+  // the Money page's period (Home's old figures live here now); tax follows the tax year that period ends in
+  const range = resolveRange(sp);
+  const startYear = Math.min(current, taxYearOfDate(range.to));
   const view = sp.show === "income" || sp.show === "expense" ? sp.show : "all";
   const year = taxYear(startYear);
   const today = todayIso();
 
-  const [{ data: business }, { data: txns }, { data: invoices }, { data: projects }, { data: clients }, { data: last12 }] = await Promise.all([
+  const [{ data: business }, { data: txns }, { data: invoices }, { data: projects }, { data: clients }, { data: last12 }, { data: rangeTxns }] = await Promise.all([
     supabase.from("businesses").select("*").eq("owner_id", userId).maybeSingle<Business>(),
     supabase.from("transactions").select("*").gte("date", year.from).lte("date", year.to).order("date", { ascending: false }).order("created_at", { ascending: false }).returns<Transaction[]>(),
-    supabase.from("invoices").select("*").or(`status.neq.paid,issue_date.gte.${year.from}`).order("issue_date", { ascending: false }).order("number", { ascending: false }).returns<Invoice[]>(),
+    supabase.from("invoices").select("*").or(`status.neq.paid,and(issue_date.gte.${range.from},issue_date.lte.${range.to})`).order("issue_date", { ascending: false }).order("number", { ascending: false }).returns<Invoice[]>(),
     supabase.from("projects").select("id, name, client_id, status").order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name, status").order("name"),
     supabase.from("transactions").select("amount").eq("kind", "income").gte("date", isoDaysFromToday(-365)),
+    supabase.from("transactions").select("*").gte("date", range.from).lte("date", range.to).order("date", { ascending: false }).order("created_at", { ascending: false }).returns<Transaction[]>(),
   ]);
 
   const plan = business?.student_loan_plan ?? null;
@@ -67,13 +75,29 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
   const unpaid = (invoices ?? []).filter((i) => i.status === "sent");
   const overdue = unpaid.filter((i) => i.due_date < today);
   const owed = unpaid.reduce((s, i) => s + Number(i.total), 0);
-  const shown = (txns ?? []).filter((t) => view === "all" || t.kind === view);
+  const shown = (rangeTxns ?? []).filter((t) => view === "all" || t.kind === view);
+  const rIn = (rangeTxns ?? []).filter((t) => t.kind === "income").reduce((s, t) => s + Number(t.amount), 0);
+  const rOut = (rangeTxns ?? []).filter((t) => t.kind === "expense").reduce((s, t) => s + Number(t.amount), 0);
+  // limited companies: Corporation Tax on the company's own financial year
+  const isCompany = business?.business_type === "limited";
+  const cy = companyYear(business?.year_end_month ?? 3, range.from <= today && today <= range.to ? today : range.to);
+  const { data: cyTxns } = isCompany
+    ? await supabase.from("transactions").select("kind, amount").gte("date", cy.from).lte("date", cy.to)
+    : { data: [] as { kind: string; amount: number }[] };
+  const cyIn = (cyTxns ?? []).filter((t) => t.kind === "income").reduce((s, t) => s + Number(t.amount), 0);
+  const cyOut = (cyTxns ?? []).filter((t) => t.kind === "expense").reduce((s, t) => s + Number(t.amount), 0);
+  const ct = corporationTax(cyIn - cyOut);
+  const rate = isCompany ? ct.rate || corporationTax(rIn - rOut).rate : est.effectiveRate || estimateTax(rIn - rOut, plan).effectiveRate;
   const options = (kind: "income" | "expense") => (kind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => ({ value: c.name, label: c.name }));
   const live = (clients ?? []).filter((c) => c.status !== "past");
   const forOpts = forOptions(live, (projects ?? []).filter((p) => p.status !== "done"));
   // every line's current client / project stays choosable, even when it's past or done
   const allOpts = forOptions(clients ?? [], projects ?? []);
-  const href = (y: number, s = view) => `${base}?year=${y}${s !== "all" ? `&show=${s}` : ""}`;
+  const href = (s = view) => {
+    const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "show" && typeof v === "string") as [string, string][]);
+    if (s !== "all") q.set("show", s);
+    return `${base}${q.toString() ? `?${q}` : ""}`;
+  };
   const deadlines = [
     { date: year.poa1Due, label: `1st payment on account for ${year.label}, plus last year's balance` },
     { date: year.poa2Due, label: `2nd payment on account for ${year.label}` },
@@ -90,7 +114,7 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
 
   const blocks: Record<string, React.ReactNode> = {
     diary: <Diary month={typeof sp.cal === "string" ? sp.cal : undefined} taxDates={deadlines} />,
-    time: <TimeSummary />,
+    time: <TimeSummary sp={sp} />,
     year: (
         <Section
           id="year"
@@ -152,11 +176,11 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
         <Section
           id="money"
           title="Money in & out"
-          meta={`${(txns ?? []).length} lines in ${year.label}`}
+          meta={`${(rangeTxns ?? []).length} lines · ${range.label}`}
           actions={
             <nav className="seg" aria-label="Show">
               {(["all", "income", "expense"] as const).map((s) => (
-                <Link key={s} href={href(startYear, s)} aria-current={view === s ? "page" : undefined}>
+                <Link key={s} href={href(s)} aria-current={view === s ? "page" : undefined}>
                   {{ all: "All", income: "In", expense: "Out" }[s]}
                 </Link>
               ))}
@@ -242,7 +266,67 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
           </details>
         </Section>
     ),
-    tax: (
+    tax: isCompany ? (
+      <Section id="tax" title={`Corporation Tax · ${cy.label}`} meta={`${money0(ct.tax)} estimated · pay by ${date(cy.payBy)}`}>
+        <p className="text-sm text-muted">
+          An estimate for your limited company&apos;s {cy.label} ({date(cy.from)} to {date(cy.to)}), from the money in and out recorded here. A guide to plan
+          with, not tax advice; your accountant will adjust for things like capital allowances and director&apos;s pay.
+        </p>
+        <div className="grid gap-8 lg:grid-cols-5">
+          <div className="space-y-6 text-sm lg:col-span-3">
+            <div className="overflow-hidden rounded-md border border-line">
+              <Row label="Money in" value={money(cyIn)} />
+              <Row label="Money out (allowable costs)" value={money(cyOut)} />
+              <Row label="Taxable profit" value={money(ct.profit)} />
+              <Row label="Rate" value={ct.band} />
+              <div className="flex justify-between bg-brand-soft px-3 py-2.5 font-semibold">
+                <span>Corporation Tax</span>
+                <span className="text-base">{money(ct.tax)}</span>
+              </div>
+            </div>
+            <p className="text-muted">
+              Corporation Tax is 19% on profits up to £50,000 and 25% over £250,000, with marginal relief in between. Thresholds are shared if you have
+              associated companies, and shortened for a year under 12 months.
+            </p>
+          </div>
+          <div className="space-y-2.5 text-sm lg:col-span-2">
+            {[
+              { d: cy.accountsBy, l: "File your accounts at Companies House" },
+              { d: cy.payBy, l: `Pay Corporation Tax (about ${money0(ct.tax)})` },
+              { d: cy.returnBy, l: "File the Company Tax Return (CT600)" },
+            ]
+              .sort((a, b) => a.d.localeCompare(b.d))
+              .map((x) => (
+                <p key={x.l} className={x.d < today ? "opacity-45" : ""}>
+                  <span className="font-semibold">{date(x.d)}</span> <span className="text-muted">({x.d < today ? "passed" : relDays(x.d)})</span>
+                  <span className="block text-muted">{x.l}</span>
+                </p>
+              ))}
+          </div>
+        </div>
+        <div className="grid gap-x-8 gap-y-4 border-t border-line pt-4 text-sm sm:grid-cols-3">
+          <div>
+            <p className="font-semibold">You, the director</p>
+            <p className="text-muted">Salary and dividends you take are taxed on your own Self Assessment, separately from the company.</p>
+          </div>
+          <div>
+            <p className="font-semibold">VAT</p>
+            <p className="text-muted">
+              Last 12 months {money0(rolling)}, {pct(rolling / RATES.vatThreshold)} of the £{RATES.vatThreshold.toLocaleString("en-GB")} threshold.
+            </p>
+          </div>
+          <div>
+            <p className="font-semibold">Your tax settings</p>
+            <p className="text-muted">
+              Limited company, year ending {cy.to.slice(5) === "03-31" ? "31 March" : `at the end of month ${business?.year_end_month}`}.{" "}
+              <Link href="/app/settings" className="link">
+                Change
+              </Link>
+            </p>
+          </div>
+        </div>
+      </Section>
+    ) : (
         <Section id="tax" title={`Tax · Self Assessment ${year.label}`} meta={`${money0(est.total)} tax and NI${running ? " so far" : ""}${nextDeadline ? ` · next: ${date(nextDeadline.date)}` : ""}`}>
           <div>
             <p className="text-sm text-muted">
@@ -340,28 +424,21 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
     ),
   };
 
-  const yearNav = (
-            <nav className="seg" aria-label="Tax year">
-              <Link href={href(startYear - 1)} aria-label="Previous tax year">
-                ←
-              </Link>
-              <span aria-current="true">Tax year {year.label}</span>
-              {startYear < current ? (
-                <Link href={href(startYear + 1)} aria-label="Next tax year">
-                  →
-                </Link>
-              ) : (
-                <span className="text-line">→</span>
-              )}
-            </nav>
-  );
 
   if (MONEY_TABS.some((t) => t.id === section)) {
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="h1 mr-auto">Money</h1>
-          {yearNav}
+          <RangePicker value={range.key} from={range.from} to={range.to} base={base} />
+        </div>
+        <p className="-mt-3 text-sm text-muted">{range.label}</p>
+        <div className="stats">
+          <Stat label="Money in" value={money0(rIn)} />
+          <Stat label="Money out" value={money0(rOut)} />
+          <Stat label="Profit" value={money0(rIn - rOut)} />
+          <Stat label="Put aside for tax" value={money0(Math.max(0, rIn - rOut) * rate)} note={rate ? `${pct(rate)} of profit` : undefined} accent />
+          <Stat label="Unpaid now" value={money0(owed)} note={overdue.length ? `${overdue.length} overdue` : undefined} bad={overdue.length > 0} />
         </div>
         <nav className="tabs" aria-label="Money">
           {MONEY_TABS.map((t) => (
@@ -375,6 +452,16 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
     );
   }
   return <SectionPage>{blocks[section]}</SectionPage>;
+}
+
+function Stat({ label, value, note, accent, bad }: { label: string; value: string; note?: string; accent?: boolean; bad?: boolean }) {
+  return (
+    <div className="stat">
+      <p className="stat-label">{label}</p>
+      <p className={`stat-value ${accent ? "text-brand" : ""}`}>{value}</p>
+      {note && <p className={`text-xs ${bad ? "font-medium text-bad" : "text-muted"}`}>{note}</p>}
+    </div>
+  );
 }
 
 const statusRank = (i: { status: string; due_date: string }, today: string) => (i.status === "sent" && i.due_date < today ? 0 : i.status === "sent" ? 1 : i.status === "draft" ? 2 : 3);

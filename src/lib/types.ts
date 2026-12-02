@@ -12,6 +12,9 @@ export interface Business {
   student_loan_plan: "plan1" | "plan2" | "plan4" | "plan5" | "postgrad" | null;
   scottish_taxpayer: boolean;
   logo_url: string | null;
+  business_type: "sole_trader" | "limited";
+  /** A company's financial year ends at the end of this month (1–12). */
+  year_end_month: number;
   prefs: Prefs;
 }
 
@@ -62,6 +65,9 @@ export interface Project {
   notes: string;
   shared: boolean;
   hourly_rate: number | null;
+  /** fixed: one agreed price (quote); items: line items that add up; hourly: rate × hours logged. */
+  pricing: "fixed" | "items" | "hourly";
+  items: InvoiceItem[];
   created_at: string;
 }
 

@@ -9,7 +9,6 @@ import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
 import type { Business } from "@/lib/types";
 import { Shell } from "@/components/Shell";
 import { requireUser } from "@/lib/supabase/server";
-import { signOut } from "@/app/login/actions";
 
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const { supabase, userId } = await requireUser();
@@ -54,9 +53,6 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
               <BusinessMark url={business?.logo_url} name={business?.name || "Your business"} />
               <span className="truncate">{business?.name || "Your business"}</span>
             </Link>
-            <form action={signOut}>
-              <button className="w-full rounded-md py-1 pl-9 text-left text-xs text-muted hover:text-ink">Sign out</button>
-            </form>
           </div>
         </>
       }

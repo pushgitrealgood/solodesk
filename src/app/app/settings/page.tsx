@@ -3,10 +3,11 @@ import { Submit } from "@/components/ui";
 import { requireUser } from "@/lib/supabase/server";
 import { STUDENT_LOAN_PLANS } from "@/lib/tax";
 import type { Business } from "@/lib/types";
+import { signOut } from "@/app/login/actions";
 import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
 import { saveBusiness, saveMenu } from "../actions";
 
-export const metadata = { title: "Settings" };
+export const metadata = { title: "Account" };
 
 export default async function SettingsPage() {
   const { supabase, userId } = await requireUser();
@@ -18,7 +19,7 @@ export default async function SettingsPage() {
   return (
     <div className="max-w-2xl space-y-8">
     <form action={saveBusiness} className="space-y-6">
-      <h1 className="h1">Settings</h1>
+      <h1 className="h1">Account</h1>
       <section className="card grid gap-3 sm:grid-cols-2">
         <h2 className="h2 sm:col-span-2">Your business</h2>
         <div className="sm:col-span-2">
@@ -58,10 +59,31 @@ export default async function SettingsPage() {
       </section>
 
       <section className="card grid gap-3 sm:grid-cols-2">
-        <h2 className="h2 sm:col-span-2">Tax estimate</h2>
+        <h2 className="h2 sm:col-span-2">Tax</h2>
+        <div>
+          <label className="label" htmlFor="business_type">
+            You trade as
+          </label>
+          <select id="business_type" name="business_type" className="input" defaultValue={b?.business_type ?? "sole_trader"}>
+            <option value="sole_trader">Sole trader (Self Assessment)</option>
+            <option value="limited">Limited company (Corporation Tax)</option>
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="year_end_month">
+            Company year ends (limited companies)
+          </label>
+          <select id="year_end_month" name="year_end_month" className="input" defaultValue={b?.year_end_month ?? 3}>
+            {["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"].map((m, i) => (
+              <option key={m} value={i + 1}>
+                End of {m}
+              </option>
+            ))}
+          </select>
+        </div>
         <div>
           <label className="label" htmlFor="student_loan_plan">
-            Student loan
+            Student loan (sole traders)
           </label>
           <select id="student_loan_plan" name="student_loan_plan" className="input" defaultValue={b?.student_loan_plan ?? ""}>
             <option value="">None</option>
@@ -78,7 +100,6 @@ export default async function SettingsPage() {
       </section>
 
       <Submit>Save settings</Submit>
-      <p className="text-xs text-muted">Signed in as {email}.</p>
     </form>
 
     <form action={saveMenu} className="card space-y-3">
@@ -100,6 +121,11 @@ export default async function SettingsPage() {
           Reset to the standard menu
         </button>
       </div>
+    </form>
+
+    <form action={signOut} className="flex flex-wrap items-center gap-3 border-t border-line pt-6 text-sm">
+      <span className="text-muted">Signed in as {email}</span>
+      <button className="btn-quiet">Sign out</button>
     </form>
     </div>
   );

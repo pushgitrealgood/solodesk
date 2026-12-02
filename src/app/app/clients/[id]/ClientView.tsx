@@ -7,6 +7,7 @@ import { Section, SectionPage } from "@/components/Section";
 import { SortTable } from "@/components/SortTable";
 import { Reveal } from "@/components/Reveal";
 import { PROOF_STATUS } from "@/lib/proofs";
+import { projectPrice } from "@/lib/pricing";
 import { AutoSelect, ConfirmSubmit, CopyButton, Submit } from "@/components/ui";
 import { date, hm, money, money0 } from "@/lib/format";
 import { isLocked } from "@/lib/portal";
@@ -135,7 +136,7 @@ export async function ClientView({ id, section }: { id: string; section: string 
                       <td className="hidden md:table-cell">{latest ? <Link href={`/app/projects/${p.id}?tab=proofs`} className={`pill ${PROOF_STATUS[latest.status].tone} hover:underline`}>v{latest.version} {PROOF_STATUS[latest.status].label.toLowerCase()}</Link> : <span className="text-muted">—</span>}</td>
                       <td className="hidden text-muted md:table-cell">{timing ? <span className="font-medium text-go">● timing</span> : mins ? `${hm(mins)} h` : "—"}</td>
                       <td className={p.due && p.due < today && p.status !== "done" ? "font-medium text-bad" : "text-muted"}>{p.due ? date(p.due) : "—"}</td>
-                      <td className="text-right">{p.quote != null ? money0(p.quote) : "—"}</td>
+                      <td className="text-right">{projectPrice(p, mins).amount != null ? money0(projectPrice(p, mins).amount) : "—"}</td>
                     </tr>
                   );
                 })}

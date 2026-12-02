@@ -49,6 +49,8 @@ export async function saveBusiness(fd: FormData) {
       payment_terms_days: Math.min(365, Math.max(0, Math.floor(Number(str(fd, "payment_terms_days")) || 0))),
       student_loan_plan: ["plan1", "plan2", "plan4", "plan5", "postgrad"].includes(plan) ? plan : null,
       scottish_taxpayer: fd.get("scottish_taxpayer") === "on",
+      business_type: str(fd, "business_type") === "limited" ? "limited" : "sole_trader",
+      year_end_month: Math.min(12, Math.max(1, Math.floor(Number(str(fd, "year_end_month")) || 3))),
     }),
   );
   refresh();
@@ -137,6 +139,8 @@ function projectFields(fd: FormData) {
     notes: str(fd, "notes"),
     shared: fd.get("shared") === "on",
     hourly_rate: optionalMoney(fd, "hourly_rate"),
+    pricing: ["fixed", "items", "hourly"].includes(str(fd, "pricing")) ? str(fd, "pricing") : "fixed",
+    ...(str(fd, "pricing") === "items" ? (({ items, total }) => ({ items, quote: total }))(itemsFrom(fd)) : {}),
   };
 }
 
@@ -240,8 +244,9 @@ export async function createInvoice(fd: FormData) {
 
   let items: InvoiceItem[] = [];
   if (project_id && fd.get("blank") !== "1") {
-    const { data: project } = await supabase.from("projects").select("name, quote").eq("id", project_id).maybeSingle();
-    if (project) items = [{ description: project.name, quantity: 1, unit_price: Number(project.quote ?? 0) }];
+    const { data: project } = await supabase.from("projects").select("name, quote, pricing, items").eq("id", project_id).maybeSingle();
+    if (project?.pricing === "items" && (project.items as InvoiceItem[])?.length) items = project.items as InvoiceItem[];
+    else if (project) items = [{ description: project.name, quantity: 1, unit_price: Number(project.quote ?? 0) }];
   }
   const total = items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
   const invoice = must(
@@ -602,10 +607,10 @@ export async function createQuote(fd: FormData) {
   let title = str(fd, "title") || "Quote";
   let items: InvoiceItem[] = [];
   if (project_id && fd.get("blank") !== "1") {
-    const { data: p } = await supabase.from("projects").select("name, quote").eq("id", project_id).maybeSingle();
+    const { data: p } = await supabase.from("projects").select("name, quote, pricing, items").eq("id", project_id).maybeSingle();
     if (p) {
       title = str(fd, "title") || p.name;
-      items = [{ description: p.name, quantity: 1, unit_price: Number(p.quote ?? 0) }];
+      items = p.pricing === "items" && (p.items as InvoiceItem[])?.length ? (p.items as InvoiceItem[]) : [{ description: p.name, quantity: 1, unit_price: Number(p.quote ?? 0) }];
     }
   }
   const quote = must(

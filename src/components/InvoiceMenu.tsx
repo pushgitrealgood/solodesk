@@ -6,7 +6,7 @@ import { hm, money } from "@/lib/format";
 import { Submit } from "./ui";
 
 /** One "Create invoice" button for a project, offering what can be invoiced: the agreed price, the hours not invoiced yet, or a blank one. */
-export function InvoiceMenu({ projectId, clientId, price, openMinutes, rate }: { projectId: string; clientId: string | null; price: number | null; openMinutes: number; rate: number | null }) {
+export function InvoiceMenu({ projectId, clientId, price, priceLabel = "one line", openMinutes, rate }: { projectId: string; clientId: string | null; price: number | null; priceLabel?: string; openMinutes: number; rate: number | null }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -30,7 +30,9 @@ export function InvoiceMenu({ projectId, clientId, price, openMinutes, rate }: {
               <input type="hidden" name="client_id" value={clientId ?? ""} />
               <Submit className={option} pendingText="Creating…">
                 <span className="font-medium">For the agreed price</span>
-                <span className="block text-xs text-muted">{money(price)}, one line</span>
+                <span className="block text-xs text-muted">
+                  {money(price)}, {priceLabel}
+                </span>
               </Submit>
             </form>
           )}

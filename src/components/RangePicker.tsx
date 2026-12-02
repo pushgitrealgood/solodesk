@@ -1,12 +1,19 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { RANGE_LABELS, type RangeKey } from "@/lib/range";
 
 /** This month / last month / this quarter / last quarter / tax years / custom dates. */
 export function RangePicker({ value, from, to, base = "/app" }: { value: RangeKey; from: string; to: string; base?: string }) {
   const router = useRouter();
+  const sp = useSearchParams();
+  const withRange = (range: Record<string, string>) => {
+    const next = new URLSearchParams(sp.toString());
+    for (const k of ["range", "from", "to", "year"]) next.delete(k);
+    for (const [k, v] of Object.entries(range)) next.set(k, v);
+    return `${base}${next.toString() ? `?${next}` : ""}`;
+  };
   const [custom, setCustom] = useState(value === "custom");
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -19,7 +26,7 @@ export function RangePicker({ value, from, to, base = "/app" }: { value: RangeKe
           if (v === "custom") setCustom(true);
           else {
             setCustom(false);
-            router.push(v === "ty" ? base : `${base}?range=${v}`);
+            router.push(withRange(v === "ty" ? {} : { range: v }));
           }
         }}
       >
@@ -35,7 +42,7 @@ export function RangePicker({ value, from, to, base = "/app" }: { value: RangeKe
           onSubmit={(e) => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
-            router.push(`${base}?range=custom&from=${fd.get("from")}&to=${fd.get("to")}`);
+            router.push(withRange({ range: "custom", from: String(fd.get("from")), to: String(fd.get("to")) }));
           }}
         >
           <input name="from" type="date" required defaultValue={from} className="input w-40" aria-label="From" />

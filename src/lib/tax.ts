@@ -230,3 +230,43 @@ export function yearFigures(startYear: number, txns: Txn[]): YearFigures {
   const bestProfit = r2(tradingAllowanceBetter ? Math.max(0, income - Math.min(income, RATES.tradingAllowance)) : profit);
   return { year, income: r2(income), expenses: r2(expenses), profit, boxes, byMonth: months, tradingAllowanceBetter, bestProfit };
 }
+
+// ───────── limited companies: Corporation Tax ─────────
+
+/** Corporation Tax rates from 1 April 2023 (check each Budget): 19% up to £50k, 25% over £250k, marginal relief between. */
+export const CT = { smallRate: 0.19, mainRate: 0.25, lower: 50_000, upper: 250_000, reliefFraction: 3 / 200 };
+
+/** Estimated Corporation Tax on a year's profit (one company, no associated companies, a 12-month period). */
+export function corporationTax(profit: number) {
+  const p = Math.max(0, profit);
+  let tax: number;
+  if (p <= CT.lower) tax = p * CT.smallRate;
+  else if (p >= CT.upper) tax = p * CT.mainRate;
+  else tax = p * CT.mainRate - (CT.upper - p) * CT.reliefFraction;
+  tax = Math.round(tax * 100) / 100;
+  return { profit: p, tax, rate: p ? tax / p : 0, band: p <= CT.lower ? "Small profits rate (19%)" : p >= CT.upper ? "Main rate (25%)" : "Marginal relief (between 19% and 25%)" };
+}
+
+/** A company's financial year containing `date`, ending at the end of `yearEndMonth`, with its key deadlines. */
+export function companyYear(yearEndMonth: number, date = todayIso()) {
+  const [y, m] = date.split("-").map(Number);
+  const endYear = m <= yearEndMonth ? y : y + 1;
+  const iso = (yy: number, mm: number, dd: number) => new Date(Date.UTC(yy, mm, dd)).toISOString().slice(0, 10);
+  const to = iso(endYear, yearEndMonth, 0); // last day of the year-end month
+  const from = iso(endYear - 1, yearEndMonth, 1);
+  const end = new Date(`${to}T12:00:00Z`);
+  // month arithmetic from the year end: a 31 Mar year end pays by 1 Jan, files accounts by 31 Dec and the CT600 by 31 Mar
+  const firstOf = (monthsAfter: number) => iso(endYear, yearEndMonth + monthsAfter, 1);
+  const lastOf = (monthsAfter: number) => iso(endYear, yearEndMonth + monthsAfter, 0);
+  return {
+    from,
+    to,
+    label: `year to ${end.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`,
+    /** Pay Corporation Tax: 9 months and 1 day after the year end. */
+    payBy: firstOf(9),
+    /** File accounts at Companies House: 9 months after the year end. */
+    accountsBy: lastOf(9),
+    /** File the CT600 return: 12 months after the year end. */
+    returnBy: lastOf(12),
+  };
+}

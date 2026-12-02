@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { InvoiceBadge, ProjectBadge } from "@/components/badges";
 import { SortTable } from "@/components/SortTable";
 import { InvoiceMenu } from "@/components/InvoiceMenu";
+import { PricingFields } from "@/components/PricingFields";
+import { VerticalTimeline, type VEvent } from "@/components/VerticalTimeline";
+import { projectPrice } from "@/lib/pricing";
 import { PinButton } from "@/components/PinButton";
 import { Reveal } from "@/components/Reveal";
 import { ActionButton, AutoCheck, AutoSelect, ConfirmSubmit, Submit } from "@/components/ui";
@@ -17,6 +20,7 @@ const ORDER: ProjectStatus[] = ["active", "quoted", "enquiry", "on_hold", "done"
 const stageOptions = ORDER.map((s) => ({ value: s, label: PROJECT_STATUS[s] }));
 const TABS = [
   { id: "todos", label: "To-dos" },
+  { id: "timeline", label: "Timeline" },
   { id: "proofs", label: "Approvals" },
   { id: "time", label: "Time" },
   { id: "invoices", label: "Invoices" },
@@ -34,13 +38,14 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const { supabase } = await requireUser();
   const { data: p } = await supabase.from("projects").select("*").eq("id", id).maybeSingle<Project>();
   if (!p) notFound();
-  const [{ data: client }, { data: tasks }, { data: proofs }, { data: time }, { data: invoices }, { data: costs }] = await Promise.all([
+  const [{ data: client }, { data: tasks }, { data: proofs }, { data: time }, { data: invoices }, { data: costs }, { data: quotes }] = await Promise.all([
     p.client_id ? supabase.from("clients").select("*").eq("id", p.client_id).maybeSingle<Client>() : Promise.resolve({ data: null }),
     supabase.from("tasks").select("*").eq("project_id", id).order("done").order("position").returns<Task[]>(),
     supabase.from("proofs").select("*").eq("project_id", id).returns<Proof[]>(),
     supabase.from("time_entries").select("*").eq("project_id", id).returns<TimeEntry[]>(),
     supabase.from("invoices").select("id, number, total, status, issue_date, due_date, paid_date").eq("project_id", id).returns<Invoice[]>(),
     supabase.from("transactions").select("amount").eq("project_id", id).eq("kind", "expense"),
+    supabase.from("quotes").select("id, number, status, responded_at, accepted_by").eq("project_id", id),
   ]);
   const today = new Date().toISOString().slice(0, 10);
   const { data: biz } = await supabase.from("businesses").select("prefs").maybeSingle();
@@ -49,15 +54,51 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const mine = all.filter((t) => !t.for_client);
   const theirs = all.filter((t) => t.for_client);
   const minutes = (time ?? []).reduce((s, e) => s + e.minutes, 0);
+  const price = projectPrice(p, minutes);
+  const timelineEvents = (): VEvent[] => {
+    const pr = (id: string) => `/app/projects/${p.id}?tab=${id}`;
+    const ev: VEvent[] = [{ date: p.created_at.slice(0, 10), kind: "start", title: "Project started" }];
+    if (p.due) ev.push({ date: p.due, kind: "deadline", title: `Deadline${p.due < today && p.status !== "done" ? " (overdue)" : ""}`, future: p.due >= today });
+    for (const q of quotes ?? [])
+      if (q.status === "accepted" && q.responded_at) ev.push({ date: q.responded_at.slice(0, 10), kind: "quote", title: `Quote ${q.number} accepted`, sub: q.accepted_by ? `by ${q.accepted_by}` : undefined, href: `/app/quotes/${q.id}` });
+    for (const x of proofs ?? []) {
+      ev.push({ date: x.created_at.slice(0, 10), kind: "approval", title: `v${x.version}${x.title ? ` ${x.title}` : ""} sent for approval`, href: pr("proofs") });
+      if (x.responded_at && x.status !== "waiting")
+        ev.push({ date: x.responded_at.slice(0, 10), kind: x.status === "approved" ? "approved" : "changes", title: `v${x.version} ${x.status === "approved" ? "approved" : "changes asked"}`, sub: x.responded_by ? `by ${x.responded_by}` : undefined, href: pr("proofs") });
+    }
+    for (const i of invoices ?? []) {
+      if (i.status === "draft") continue;
+      ev.push({ date: i.issue_date, kind: "invoice", title: `Invoice ${i.number} sent · ${money(i.total)}`, href: `/app/invoices/${i.id}` });
+      if (i.status === "paid" && i.paid_date) ev.push({ date: i.paid_date, kind: "paid", title: `Invoice ${i.number} paid`, href: `/app/invoices/${i.id}` });
+      else ev.push({ date: i.due_date, kind: "invoice", title: `Invoice ${i.number} due`, future: i.due_date >= today, href: `/app/invoices/${i.id}` });
+    }
+    for (const t of all) {
+      const who = t.for_client ? `${who_} to do: ` : "";
+      if (t.done && t.done_at) ev.push({ date: t.done_at.slice(0, 10), kind: "done", title: `✓ ${who}${t.title}` });
+      else if (!t.done && t.due) ev.push({ date: t.due, kind: "todo", title: `${who}${t.title}`, sub: t.for_client ? "Waiting on them" : t.visible_to_client ? undefined : "Private", future: t.due >= today });
+    }
+    const byDay = new Map<string, { minutes: number; notes: string[] }>();
+    for (const e of time ?? []) {
+      if (e.running_since || !e.minutes) continue;
+      const d = byDay.get(e.date) ?? { minutes: 0, notes: [] };
+      d.minutes += e.minutes;
+      if (e.note) d.notes.push(e.note);
+      byDay.set(e.date, d);
+    }
+    for (const [d, v] of byDay) ev.push({ date: d, kind: "time", title: `${hm(v.minutes)} h logged`, sub: v.notes.join(" · ") || undefined, href: pr("time") });
+    return ev;
+  };
   const invoiced = (invoices ?? []).reduce((s, i) => s + Number(i.total), 0);
   const spent = (costs ?? []).reduce((s, t) => s + Number(t.amount), 0);
   const waiting = (proofs ?? []).filter((x) => x.status === "waiting").length;
   const who = client?.contact_name || client?.name || "the client";
+  const who_ = client?.contact_name || client?.name || "Client";
   const counts: Record<Tab, string> = {
     todos: `${mine.filter((t) => !t.done).length + theirs.filter((t) => !t.done).length}`,
     proofs: waiting ? `${waiting} waiting` : `${proofs?.length ?? 0}`,
     time: `${hm(minutes)} h`,
     invoices: invoices?.length ? `${invoices.length}` : "",
+    timeline: "",
     settings: "",
   };
 
@@ -84,14 +125,15 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
             <InvoiceMenu
               projectId={p.id}
               clientId={p.client_id}
-              price={p.quote != null ? Number(p.quote) : null}
+              price={p.pricing === "hourly" ? null : price.amount}
+              priceLabel={p.pricing === "items" ? `${p.items.length} item lines` : "one line"}
               openMinutes={(time ?? []).filter((e) => !e.invoice_id && !e.running_since).reduce((s, e) => s + e.minutes, 0)}
               rate={p.hourly_rate != null ? Number(p.hourly_rate) : null}
             />
           </div>
         </div>
         <div className="stats">
-          <Stat label="Price" value={p.quote != null ? money0(p.quote) : "—"} />
+          <Stat label={price.label} value={price.amount != null ? money0(price.amount) : "—"} note={price.detail} />
           <Stat label="Invoiced" value={money0(invoiced)} />
           <Stat label="Costs" value={money0(spent)} />
           <Stat label="Time" value={`${hm(minutes)} h`} />
@@ -153,6 +195,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         </div>
       )}
 
+      {tab === "timeline" && <VerticalTimeline today={today} events={timelineEvents()} />}
+
       {tab === "proofs" && <ProjectProofs project={p} v={typeof sp.v === "string" ? sp.v : undefined} />}
 
       {tab === "time" && <TimePanel project={p} entries={time ?? []} />}
@@ -183,7 +227,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           {(invoices?.length ?? 0) > 0 && (
             <p className="text-sm text-muted">
               Invoiced {money(invoiced)}
-              {p.quote != null && ` of ${money(p.quote)} agreed`} · paid {money((invoices ?? []).filter((i) => i.status === "paid").reduce((s, i) => s + Number(i.total), 0))}
+              {price.amount != null && p.pricing !== "hourly" && ` of ${money(price.amount)} agreed`} · paid {money((invoices ?? []).filter((i) => i.status === "paid").reduce((s, i) => s + Number(i.total), 0))}
             </p>
           )}
         </div>
@@ -199,14 +243,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <span className="label">Name</span>
               <input name="name" required className="input" defaultValue={p.name} />
             </label>
-            <label>
-              <span className="label">Price (£)</span>
-              <input name="quote" inputMode="decimal" className="input" defaultValue={p.quote ?? ""} />
-            </label>
-            <label>
-              <span className="label">Hourly rate (£)</span>
-              <input name="hourly_rate" inputMode="decimal" className="input" defaultValue={p.hourly_rate ?? ""} />
-            </label>
+            <PricingFields pricing={p.pricing} quote={p.quote != null ? Number(p.quote) : null} rate={p.hourly_rate != null ? Number(p.hourly_rate) : null} items={p.items ?? []} />
             <label>
               <span className="label">Due</span>
               <input name="due" type="date" className="input" defaultValue={p.due ?? ""} />
@@ -235,11 +272,12 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   );
 }
 
-function Stat({ label, value, tone = "" }: { label: string; value: string; tone?: string }) {
+function Stat({ label, value, tone = "", note }: { label: string; value: string; tone?: string; note?: string }) {
   return (
     <div className="stat">
       <p className="stat-label">{label}</p>
       <p className={`stat-value text-lg ${tone}`}>{value}</p>
+      {note && <p className="text-xs text-muted">{note}</p>}
     </div>
   );
 }
