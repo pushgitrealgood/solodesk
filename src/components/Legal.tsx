@@ -4,7 +4,8 @@ import { Logo } from "./Logo";
 
 /** Who runs DeskPop (shown on Terms, Privacy and Cookies). Override with NEXT_PUBLIC_LEGAL_* env vars. */
 export const OPERATOR = {
-  name: process.env.NEXT_PUBLIC_LEGAL_NAME || "James Lupton, trading as DeskPop",
+  /** Your legal name (e.g. "Jane Smith, trading as DeskPop") or company name. Shown only once set. */
+  name: process.env.NEXT_PUBLIC_LEGAL_NAME || "",
   /** Shown only once set (a virtual office address is fine). */
   address: process.env.NEXT_PUBLIC_LEGAL_ADDRESS || "",
   /** Shown only once registered with the ICO. */
