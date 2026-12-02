@@ -122,14 +122,13 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
     deadlines.sort((x, y) => x.date.localeCompare(y.date));
   }
   const mtdApplies =
-    `Income ${running ? "heading for" : "was"} ${money0(qualifyingIncome)}: ` +
-    (qualifyingIncome > 50_000
-      ? "over £50,000, so quarterly updates apply now."
+    qualifyingIncome > 50_000
+      ? "Income over £50,000: send HMRC these year-to-date figures each quarter."
       : qualifyingIncome > 30_000
-        ? "over £30,000, so they apply from April 2027."
+        ? "Income over £30,000: quarterly updates start April 2027."
         : qualifyingIncome > 20_000
-          ? "over £20,000, so they apply from April 2028."
-          : "under £20,000, so they don't apply yet (you can still use these figures).");
+          ? "Income over £20,000: quarterly updates start April 2028."
+          : "Income under £20,000: not needed yet.";
   const mtdNext = mtdQs.find((q) => !mtdSent[mtdKey(startYear, q.n)] && q.due >= today);
   const mtdMeta = mtdNext ? `Q${mtdNext.n} due ${date(mtdNext.due)}` : "All sent";
   const nextDeadline = deadlines.find((d) => d.date >= today);
@@ -443,7 +442,7 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
           </div>
           <p className="text-xs text-muted">Rates: {RATES.label}, England, Wales and NI. Cash basis: income counts when paid to you, expenses when you pay.</p>
         </Section>
-        <Section id="mtd" title={`Making Tax Digital · ${year.label}`} meta={mtdMeta}>
+        <div className="mt-10 border-t-2 border-line pt-8">
           <MtdQuarters
             startYear={startYear}
             txns={mtdTxns}
@@ -459,8 +458,9 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
             }}
             canExport={can(business, "export")}
             applies={mtdApplies}
+            next={mtdMeta}
           />
-        </Section>
+        </div>
       </>
     ),
   };

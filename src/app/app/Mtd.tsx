@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CopyButton, Submit } from "@/components/ui";
+import { Submit } from "@/components/ui";
 import { date, money } from "@/lib/format";
 import { MTD_FIELDS, MTD_STATUS, mtdFigures, mtdFocus, mtdKey, mtdQuarters, mtdStatus, type MtdQuarter } from "@/lib/mtd";
 import { taxYear, type Txn } from "@/lib/tax";
@@ -20,6 +20,7 @@ export function MtdQuarters({
   hrefFor,
   canExport,
   applies,
+  next,
 }: {
   startYear: number;
   txns: Txn[];
@@ -33,6 +34,8 @@ export function MtdQuarters({
   canExport: boolean;
   /** One line on whether MTD applies to them. */
   applies: string;
+  /** "Q3 due 7 Feb 2027". */
+  next: string;
 }) {
   const quarters = mtdQuarters(startYear, calendar);
   const shown: MtdQuarter = quarters.find((q) => q.n === focus) ?? mtdFocus(quarters, today, sent, startYear);
@@ -42,15 +45,19 @@ export function MtdQuarters({
 
   return (
     <div className="space-y-5 text-sm" id="mtd">
-      <p className="text-muted">
-        {applies} Each quarter you send HMRC your income and expenses so far this tax year. DeskPop works out the figures in HMRC&apos;s categories: copy them
-        into your MTD software, or download them for bridging software.{" "}
-        {!signedUp && (
-          <Link href="/app/settings?tab=invoicing#tax-settings" className="link">
-            Signed up? Put the deadlines in your diary
-          </Link>
-        )}
-      </p>
+      <div>
+        <h2 className="h2 flex flex-wrap items-baseline gap-x-3">
+          Making Tax Digital: quarterly updates <span className="text-sm font-normal text-muted">{next}</span>
+        </h2>
+        <p className="mt-1 text-muted">
+          {applies}{" "}
+          {!signedUp && (
+            <Link href="/app/settings?tab=invoicing#tax-settings" className="link">
+              Add the deadlines to your diary
+            </Link>
+          )}
+        </p>
+      </div>
 
       <div className="overflow-x-auto">
         <table className="tbl">
@@ -122,7 +129,7 @@ export function MtdQuarters({
             )}
           </div>
         </div>
-        {!canExport && <p className="mt-2 text-xs text-muted">Downloads are on Solo and Pro. You can copy each figure below on any plan.</p>}
+        {!canExport && <p className="mt-2 text-xs text-muted">The download is on Solo and Pro.</p>}
 
         <table className="tbl mt-3">
           <tbody>
@@ -133,9 +140,6 @@ export function MtdQuarters({
                   {f.kind === "income" && <span className="ml-1.5 text-xs text-muted">income</span>}
                 </td>
                 <td className="text-right font-medium tabular-nums">{money(ytd.fields[f.field])}</td>
-                <td className="w-20 text-right">
-                  <CopyButton text={ytd.fields[f.field].toFixed(2)} />
-                </td>
               </tr>
             ))}
             <tr className="border-t-2 border-line">
@@ -148,22 +152,17 @@ export function MtdQuarters({
                 </span>
               </td>
               <td className="text-right font-medium tabular-nums">{money(ytd.expenses)}</td>
-              <td className="text-right">
-                <CopyButton text={ytd.expenses.toFixed(2)} />
-              </td>
             </tr>
             <tr>
               <td className="font-semibold">Profit so far</td>
               <td className="text-right font-semibold tabular-nums">{money(ytd.profit)}</td>
-              <td />
             </tr>
           </tbody>
         </table>
         <p className="mt-3 text-xs text-muted">
-          How to send it: open your MTD software (or bridging software, using the download), pick Q{shown.n}, and enter these year-to-date figures. Then
-          click Mark sent here. HMRC lists recognised software at{" "}
+          Enter these in your MTD software (or upload the download to bridging software), then click Mark sent.{" "}
           <a href="https://www.gov.uk/guidance/find-software-thats-compatible-with-making-tax-digital-for-income-tax" className="link" target="_blank" rel="noreferrer">
-            gov.uk
+            Find MTD software
           </a>
           .
         </p>
