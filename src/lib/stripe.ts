@@ -27,8 +27,12 @@ export async function stripe<T = Record<string, unknown>>(path: string, params: 
 
 /** Checks a webhook's Stripe-Signature header (HMAC-SHA256 of "timestamp.body", within 5 minutes). */
 export function verifyStripeSignature(raw: string, header: string | null) {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret || !header) return false;
+  // one endpoint can serve both your account's events and connected accounts' (Stripe gives each its own secret)
+  return [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_CONNECT_WEBHOOK_SECRET].some((secret) => !!secret && verifyWith(raw, header, secret));
+}
+
+function verifyWith(raw: string, header: string | null, secret: string) {
+  if (!header) return false;
   const parts = Object.fromEntries(header.split(",").map((p) => p.split("=") as [string, string]));
   const t = Number(parts.t);
   if (!t || Math.abs(Date.now() / 1000 - t) > 300) return false;

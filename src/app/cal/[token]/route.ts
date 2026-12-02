@@ -1,3 +1,4 @@
+import { can } from "@/lib/plans";
 import { siteUrl } from "@/lib/site";
 import { companyYear, currentTaxYear, taxYear } from "@/lib/tax";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -19,8 +20,9 @@ export async function GET(_req: Request, { params }: RouteContext<"/cal/[token]"
   const clean = token.replace(/\.ics$/, "");
   if (!/^[a-f0-9]{32}$/.test(clean)) return new Response("Not found", { status: 404 });
   const db = createAdminClient();
-  const { data: biz } = await db.from("businesses").select("owner_id, name, business_type, year_end_month").eq("calendar_token", clean).maybeSingle();
+  const { data: biz } = await db.from("businesses").select("owner_id, name, business_type, year_end_month, plan, plan_status").eq("calendar_token", clean).maybeSingle();
   if (!biz) return new Response("Not found", { status: 404 });
+  if (!can(biz, "calendar")) return new Response("The calendar feed is on the Solo plan", { status: 402 });
   const owner = biz.owner_id;
   const since = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
   const [{ data: tasks }, { data: projects }, { data: clients }, { data: invoices }, { data: quotes }] = await Promise.all([

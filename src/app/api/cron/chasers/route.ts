@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { emailReady } from "@/lib/email";
+import { can } from "@/lib/plans";
 import { emailInvoice } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 
@@ -11,9 +12,10 @@ export async function POST(req: Request) {
   if (!emailReady()) return NextResponse.json({ sent: 0, note: "email not set up" });
   const db = createAdminClient();
   const today = new Date().toISOString().slice(0, 10);
-  const { data: owners } = await db.from("businesses").select("owner_id").eq("email_chasers", true);
+  const { data: owners } = await db.from("businesses").select("owner_id, plan, plan_status").eq("email_chasers", true);
   let sent = 0;
-  for (const { owner_id } of owners ?? []) {
+  for (const { owner_id, ...plan } of owners ?? []) {
+    if (!can(plan, "email")) continue;
     const { data: due } = await db.from("invoices").select("id, due_date, chasers_sent, last_chased_at").eq("owner_id", owner_id).eq("status", "sent").lt("due_date", today).lt("chasers_sent", DAYS.length);
     for (const inv of due ?? []) {
       const daysLate = Math.floor((Date.parse(today) - Date.parse(inv.due_date)) / 86_400_000);

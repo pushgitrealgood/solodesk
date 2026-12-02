@@ -1,5 +1,6 @@
 import { buildExport, receiptFiles, zip } from "@/lib/exporter";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import { can } from "@/lib/plans";
 import { currentTaxYear } from "@/lib/tax";
 
 const FILES = ["invoices.csv", "money.csv", "tax-summary.csv", "receipts.zip", "everything.zip"];
@@ -11,6 +12,8 @@ export async function GET(req: Request, { params }: RouteContext<"/app/export/[f
   if (!userId || !FILES.includes(file)) return new Response("Not found", { status: 404 });
   const year = Number(new URL(req.url).searchParams.get("year")) || currentTaxYear();
   const db = await createClient();
+  const { data: plan } = await db.from("businesses").select("plan, plan_status").eq("owner_id", userId).maybeSingle();
+  if (!can(plan, "export")) return Response.redirect(new URL("/app/billing?limit=export", req.url));
   const x = await buildExport(db, userId, year);
   const name = (f: string) => `solodesk-${x.period.label}-${f}`;
   const send = (body: BodyInit, type: string, f: string) =>

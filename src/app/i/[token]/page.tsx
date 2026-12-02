@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { InvoiceBadge } from "@/components/badges";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
 import { PrintButton } from "@/components/ui";
+import { can } from "@/lib/plans";
 import { stripeReady } from "@/lib/stripe";
 import { isToken, recordView } from "@/lib/share";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -19,11 +20,11 @@ export default async function SharedInvoice({ params, searchParams }: PageProps<
   const { data: invoice } = await db.from("invoices").select("*").eq("share_token", token).neq("status", "draft").maybeSingle<Invoice & { owner_id: string }>();
   if (!invoice) notFound();
   const [{ data: business }, { data: client }] = await Promise.all([
-    db.from("businesses").select("name, your_name, address, email, phone, payment_details, logo_url, stripe_ready, stripe_account_id").eq("owner_id", invoice.owner_id).maybeSingle(),
+    db.from("businesses").select("name, your_name, address, email, phone, payment_details, logo_url, stripe_ready, stripe_account_id, plan, plan_status").eq("owner_id", invoice.owner_id).maybeSingle(),
     invoice.client_id ? db.from("clients").select("name, contact_name, address, email").eq("id", invoice.client_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   await recordView("invoices", invoice);
-  const canPay = invoice.status === "sent" && Number(invoice.total) > 0 && stripeReady() && business?.stripe_ready && business.stripe_account_id;
+  const canPay = invoice.status === "sent" && Number(invoice.total) > 0 && stripeReady() && business?.stripe_ready && business.stripe_account_id && can(business, "card_payments");
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-4 py-6">

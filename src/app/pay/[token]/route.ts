@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { can } from "@/lib/plans";
 import { isToken } from "@/lib/share";
 import { siteUrl } from "@/lib/site";
 import { stripe, stripeReady } from "@/lib/stripe";
@@ -13,10 +14,10 @@ export async function GET(_req: Request, { params }: RouteContext<"/pay/[token]"
   const { data: inv } = await db.from("invoices").select("id, number, total, status, owner_id, client_id").eq("share_token", token).maybeSingle();
   if (!inv || inv.status !== "sent" || Number(inv.total) <= 0) return NextResponse.redirect(back);
   const [{ data: biz }, { data: client }] = await Promise.all([
-    db.from("businesses").select("name, stripe_account_id, stripe_ready").eq("owner_id", inv.owner_id).maybeSingle(),
+    db.from("businesses").select("name, stripe_account_id, stripe_ready, plan, plan_status").eq("owner_id", inv.owner_id).maybeSingle(),
     inv.client_id ? db.from("clients").select("email").eq("id", inv.client_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  if (!biz?.stripe_account_id || !biz.stripe_ready) return NextResponse.redirect(back);
+  if (!biz?.stripe_account_id || !biz.stripe_ready || !can(biz, "card_payments")) return NextResponse.redirect(back);
   try {
     const session = await stripe<{ url: string }>(
       "checkout/sessions",

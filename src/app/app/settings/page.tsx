@@ -1,6 +1,6 @@
 import { LogoUpload } from "@/components/LogoUpload";
 import { Submit } from "@/components/ui";
-import { requireUser } from "@/lib/supabase/server";
+import { createAdminClient, requireUser } from "@/lib/supabase/server";
 import { STUDENT_LOAN_PLANS } from "@/lib/tax";
 import type { Business } from "@/lib/types";
 import { signOut } from "@/app/login/actions";
@@ -9,6 +9,7 @@ import Link from "next/link";
 import { ChasersToggle } from "@/components/AccountExtras";
 import { ConfirmSubmit, CopyButton } from "@/components/ui";
 import { emailReady } from "@/lib/email";
+import { currentPlan, PLANS } from "@/lib/plans";
 import { siteUrl } from "@/lib/site";
 import { stripe, stripeReady } from "@/lib/stripe";
 import { connectStripe, newCalendarLink, refreshStripe, saveBusiness, saveMenu } from "../actions";
@@ -27,7 +28,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   if (sp.stripe === "done" && b?.stripe_account_id && !b.stripe_ready && stripeReady()) {
     const acct = await stripe<{ charges_enabled: boolean }>(`accounts/${b.stripe_account_id}`, {}, { method: "GET" }).catch(() => null);
     if (acct?.charges_enabled) {
-      await supabase.from("businesses").update({ stripe_ready: true }).eq("owner_id", userId);
+      await createAdminClient().from("businesses").update({ stripe_ready: true }).eq("owner_id", userId);
       b.stripe_ready = true;
     }
   }
@@ -36,6 +37,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     <div className="max-w-2xl space-y-8">
     <form action={saveBusiness} className="space-y-6">
       <h1 className="h1">Account</h1>
+      <section className="card flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="h2">Plan: {PLANS[currentPlan(b)].name}</h2>
+          <p className="text-sm text-muted">{PLANS[currentPlan(b)].blurb}</p>
+        </div>
+        <Link href="/app/billing" className={currentPlan(b) === "free" ? "btn" : "btn-quiet"}>
+          {currentPlan(b) === "free" ? "Upgrade" : "Plan & billing"}
+        </Link>
+      </section>
       <section className="card grid gap-3 sm:grid-cols-2">
         <h2 className="h2 sm:col-span-2">Your business</h2>
         <div className="sm:col-span-2">

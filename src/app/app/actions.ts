@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { hashPin, isValidPin } from "@/lib/portal";
+import { can, FREE_CLIENT_LIMIT, FREE_PORTAL_LIMIT } from "@/lib/plans";
 import { requireUser } from "@/lib/supabase/server";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/tax";
 import type { InvoiceItem, InvoiceStatus } from "@/lib/types";
@@ -29,6 +30,12 @@ function must<T>(result: { data: T; error: { message: string } | null }): NonNul
 }
 
 const refresh = () => revalidatePath("/app", "layout");
+
+/** The signed-in account's plan row (for feature checks). */
+async function planRow(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], userId: string) {
+  const { data } = await supabase.from("businesses").select("plan, plan_status").eq("owner_id", userId).maybeSingle();
+  return data;
+}
 
 // ───────── business ─────────
 
@@ -72,7 +79,11 @@ function clientFields(fd: FormData) {
 }
 
 export async function createClient(fd: FormData) {
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
+  if (!can(await planRow(supabase, userId), "unlimited_clients")) {
+    const { count } = await supabase.from("clients").select("id", { count: "exact", head: true }).neq("status", "past");
+    if ((count ?? 0) >= FREE_CLIENT_LIMIT) redirect("/app/billing?limit=clients");
+  }
   const fields = clientFields(fd);
   if (!fields.name) throw new Error("Give the client a name");
   const client = must(await supabase.from("clients").insert(fields).select("id").single());
@@ -116,6 +127,12 @@ export async function setPortalPin(fd: FormData): Promise<void> {
   } else {
     const pin = str(fd, "pin");
     if (!isValidPin(pin)) throw new Error("The PIN must be 4 to 8 digits");
+    const { data: me } = await supabase.auth.getClaims();
+    const owner = me?.claims?.sub as string;
+    if (!can(await planRow(supabase, owner), "client_pages")) {
+      const { count } = await supabase.from("clients").select("id", { count: "exact", head: true }).not("pin_hash", "is", null).neq("id", id);
+      if ((count ?? 0) >= FREE_PORTAL_LIMIT) redirect("/app/billing?limit=portal");
+    }
     check(
       await supabase
         .from("clients")
@@ -907,12 +924,13 @@ export async function connectStripe() {
   const { stripe, stripeReady } = await import("@/lib/stripe");
   const { siteUrl } = await import("@/lib/site");
   if (!stripeReady()) throw new Error("Card payments aren't switched on yet");
+  if (!can(await planRow(supabase, userId), "card_payments")) redirect("/app/billing?limit=payments");
   const { data: biz } = await supabase.from("businesses").select("stripe_account_id, email").eq("owner_id", userId).maybeSingle();
   let account = biz?.stripe_account_id;
   if (!account) {
     const created = await stripe<{ id: string }>("accounts", { type: "standard", country: "GB", email: biz?.email || undefined });
     account = created.id;
-    check(await supabase.from("businesses").upsert({ owner_id: userId, stripe_account_id: account }, { onConflict: "owner_id" }));
+    check(await (await import("@/lib/supabase/server")).createAdminClient().from("businesses").upsert({ owner_id: userId, stripe_account_id: account }, { onConflict: "owner_id" }));
   }
   const base = await siteUrl();
   const link = await stripe<{ url: string }>("account_links", { account, type: "account_onboarding", refresh_url: `${base}/app/settings?stripe=retry`, return_url: `${base}/app/settings?stripe=done` });
@@ -927,7 +945,7 @@ export async function refreshStripe() {
   const { data: biz } = await supabase.from("businesses").select("stripe_account_id").eq("owner_id", userId).maybeSingle();
   if (!biz?.stripe_account_id) return;
   const acct = await stripe<{ charges_enabled: boolean }>(`accounts/${biz.stripe_account_id}`, {}, { method: "GET" });
-  check(await supabase.from("businesses").update({ stripe_ready: acct.charges_enabled }).eq("owner_id", userId));
+  check(await (await import("@/lib/supabase/server")).createAdminClient().from("businesses").update({ stripe_ready: acct.charges_enabled }).eq("owner_id", userId));
   refresh();
 }
 

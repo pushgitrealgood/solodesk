@@ -17,6 +17,11 @@ export interface Business {
   email_chasers: boolean;
   stripe_account_id: string | null;
   stripe_ready: boolean;
+  plan: "free" | "solo" | "pro";
+  plan_status: string;
+  plan_renews_at: string | null;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
   /** A company's financial year ends at the end of this month (1–12). */
   year_end_month: number;
   prefs: Prefs;

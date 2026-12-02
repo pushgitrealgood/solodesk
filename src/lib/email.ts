@@ -6,7 +6,7 @@ export const emailReady = () => !!(process.env.RESEND_API_KEY && process.env.EMA
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** A plain, friendly email: your business name (and logo), a message, one button, and a small footer. */
-export function emailHtml({ business, logo, heading, lines, button, footer }: { business: string; logo?: string | null; heading: string; lines: string[]; button?: { label: string; href: string }; footer?: string }) {
+export function emailHtml({ business, logo, heading, lines, button, footer, brand = true }: { business: string; logo?: string | null; heading: string; lines: string[]; button?: { label: string; href: string }; footer?: string; brand?: boolean }) {
   return `<!doctype html><html><body style="margin:0;background:#f6f6f3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1d1d1b">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border:1px solid #e2e2de;border-radius:6px">
@@ -15,7 +15,7 @@ export function emailHtml({ business, logo, heading, lines, button, footer }: { 
 <tr><td style="padding:12px 28px;font-size:15px;line-height:1.55">${lines.map((l) => `<p style="margin:0 0 12px">${esc(l)}</p>`).join("")}</td></tr>
 ${button ? `<tr><td style="padding:4px 28px 28px"><a href="${esc(button.href)}" style="display:inline-block;background:#1a8a4c;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:6px">${esc(button.label)}</a></td></tr>` : ""}
 </table>
-<p style="font-size:12px;color:#6e6e69;margin:16px 0 0">${esc(footer ?? `Sent by ${business} using SoloDesk. Reply to this email to reach ${business}.`)}</p>
+<p style="font-size:12px;color:#6e6e69;margin:16px 0 0">${esc(footer ?? (brand ? `Sent by ${business} using SoloDesk. Reply to this email to reach ${business}.` : `Reply to this email to reach ${business}.`))}</p>
 </td></tr></table></body></html>`;
 }
 
@@ -23,9 +23,9 @@ export const emailText = ({ heading, lines, button }: { heading: string; lines: 
   [heading, "", ...lines, ...(button ? ["", `${button.label}: ${button.href}`] : [])].join("\n");
 
 /** Sends through Resend. From shows your business name ("Becky Moss Design via SoloDesk"); replies go to your email. */
-export async function sendEmail({ to, subject, html, text, fromName, replyTo }: { to: string; subject: string; html: string; text: string; fromName: string; replyTo?: string }) {
+export async function sendEmail({ to, subject, html, text, fromName, replyTo, brand = true }: { to: string; subject: string; html: string; text: string; fromName: string; replyTo?: string; brand?: boolean }) {
   if (!emailReady()) return { ok: false as const, error: "Email isn't set up yet" };
-  const from = `${fromName.replace(/[<>"]/g, "")} via SoloDesk <${process.env.EMAIL_FROM}>`;
+  const from = `${fromName.replace(/[<>"]/g, "")}${brand ? " via SoloDesk" : ""} <${process.env.EMAIL_FROM}>`;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
