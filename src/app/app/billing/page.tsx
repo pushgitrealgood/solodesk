@@ -1,3 +1,4 @@
+import { AccountTabs } from "@/components/AccountTabs";
 import { Submit } from "@/components/ui";
 import { date } from "@/lib/format";
 import { currentPlan, PLANS, priceEnv, TRIAL_DAYS, type PlanId } from "@/lib/plans";
@@ -25,9 +26,9 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
 
   return (
     <div className="max-w-5xl space-y-6">
+      <AccountTabs current="plan" />
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto">
-          <h1 className="h1">Plan &amp; billing</h1>
           <p className="text-sm text-muted">
             You&apos;re on <strong className="font-semibold text-ink">{PLANS[plan].name}</strong>
             {biz?.plan_status === "trialing" && biz.plan_renews_at && ` · free trial until ${date(biz.plan_renews_at)}`}

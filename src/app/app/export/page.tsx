@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AccountTabs } from "@/components/AccountTabs";
 import { exportPeriod } from "@/lib/exporter";
 import { requireUser } from "@/lib/supabase/server";
 import { currentTaxYear } from "@/lib/tax";
@@ -28,8 +29,9 @@ export default async function ExportPage({ searchParams }: PageProps<"/app/expor
   );
   return (
     <div className="max-w-2xl space-y-5">
+      <AccountTabs current="export" />
       <div>
-        <h1 className="h1">Export for your accountant</h1>
+        <h2 className="text-base font-semibold">Export for your accountant</h2>
         <p className="text-sm text-muted">Spreadsheet files (CSV) open in Excel, Numbers or Google Sheets.</p>
       </div>
       <nav className="seg" aria-label="Year">

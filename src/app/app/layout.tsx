@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AppNav } from "@/components/AppNav";
+import { AccountLink } from "@/components/AccountLink";
 import { Bell } from "@/components/Bell";
 import { BusinessMark } from "@/components/BusinessMark";
 import { Logo } from "@/components/Logo";
@@ -49,10 +50,10 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
           )}
           <AppNav overview={{ sections: overview.all, hidden: [...overview.hiddenIds] }} pinned={pinned} />
           <div className="mt-3 border-t border-line pt-3">
-            <Link href="/app/settings" className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted hover:bg-white/70 hover:text-ink md:py-1.5">
+            <AccountLink>
               <BusinessMark url={business?.logo_url} name={business?.name || "Your business"} />
               <span className="truncate">{business?.name || "Your business"}</span>
-            </Link>
+            </AccountLink>
           </div>
         </>
       }

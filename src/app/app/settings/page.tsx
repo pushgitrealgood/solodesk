@@ -1,3 +1,4 @@
+import { AccountTabs } from "@/components/AccountTabs";
 import { LogoUpload } from "@/components/LogoUpload";
 import { Submit } from "@/components/ui";
 import { createAdminClient, requireUser } from "@/lib/supabase/server";
@@ -5,11 +6,9 @@ import { STUDENT_LOAN_PLANS } from "@/lib/tax";
 import type { Business } from "@/lib/types";
 import { signOut } from "@/app/login/actions";
 import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
-import Link from "next/link";
 import { ChasersToggle } from "@/components/AccountExtras";
 import { ConfirmSubmit, CopyButton } from "@/components/ui";
 import { emailReady } from "@/lib/email";
-import { currentPlan, PLANS } from "@/lib/plans";
 import { siteUrl } from "@/lib/site";
 import { stripe, stripeReady } from "@/lib/stripe";
 import { connectStripe, newCalendarLink, refreshStripe, saveBusiness, saveMenu } from "../actions";
@@ -24,6 +23,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
 
   const menu = arrange(OVERVIEW_SECTIONS, b?.prefs?.overview);
   const sp = await searchParams;
+  const tab = (["business", "invoicing", "connections", "menu"] as const).find((t) => t === sp.tab) ?? "business";
   // back from Stripe: check whether the account can take payments yet (no page refresh needed, we're drawing it now)
   if (sp.stripe === "done" && b?.stripe_account_id && !b.stripe_ready && stripeReady()) {
     const acct = await stripe<{ charges_enabled: boolean }>(`accounts/${b.stripe_account_id}`, {}, { method: "GET" }).catch(() => null);
@@ -34,19 +34,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   }
   const calUrl = `${(await siteUrl()).replace(/^http:/, "http:")}/cal/${b?.calendar_token ?? ""}.ics`;
   return (
-    <div className="max-w-2xl space-y-8">
-    <form action={saveBusiness} className="space-y-6">
-      <h1 className="h1">Account</h1>
-      <section className="card flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="h2">Plan: {PLANS[currentPlan(b)].name}</h2>
-          <p className="text-sm text-muted">{PLANS[currentPlan(b)].blurb}</p>
-        </div>
-        <Link href="/app/billing" className={currentPlan(b) === "free" ? "btn" : "btn-quiet"}>
-          {currentPlan(b) === "free" ? "Upgrade" : "Plan & billing"}
-        </Link>
-      </section>
-      <section className="card grid gap-3 sm:grid-cols-2">
+    <div className="max-w-2xl space-y-6">
+    <AccountTabs current={tab} />
+    <form action={saveBusiness} className={tab === "business" || tab === "invoicing" ? "space-y-6" : "hidden"}>
+      <section hidden={tab !== "business"} className="card grid gap-3 sm:grid-cols-2">
         <h2 className="h2 sm:col-span-2">Your business</h2>
         <div className="sm:col-span-2">
           <span className="label">Logo</span>
@@ -64,7 +55,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
         </div>
       </section>
 
-      <section className="card grid gap-3 sm:grid-cols-2">
+      <section hidden={tab !== "invoicing"} className="card grid gap-3 sm:grid-cols-2">
         <h2 className="h2 sm:col-span-2">Invoices</h2>
         <div className="sm:col-span-2">
           <label className="label" htmlFor="payment_details">
@@ -84,7 +75,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
         <Field name="payment_terms_days" label="Days to pay" value={String(b?.payment_terms_days ?? 14)} type="number" />
       </section>
 
-      <section className="card grid gap-3 sm:grid-cols-2">
+      <section hidden={tab !== "invoicing"} className="card grid gap-3 sm:grid-cols-2">
         <h2 className="h2 sm:col-span-2">Tax</h2>
         <div>
           <label className="label" htmlFor="business_type">
@@ -128,6 +119,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
       <Submit>Save settings</Submit>
     </form>
 
+    {tab === "menu" && (
     <form action={saveMenu} className="card space-y-3">
       <h2 className="h2">Menu</h2>
       <p className="text-sm text-muted">The pages in the sidebar and on Home. Drag them in the sidebar to reorder.</p>
@@ -148,7 +140,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
         </button>
       </div>
     </form>
+    )}
 
+    {tab === "connections" && (
+    <>
     <section className="card space-y-3">
       <h2 className="h2">Email</h2>
       {emailReady() ? (
@@ -198,15 +193,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
       </form>
     </section>
 
-    <section className="card flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 className="h2">Export for your accountant</h2>
-        <p className="text-sm text-muted">Invoices, money in and out, the tax summary and your receipts, for any year.</p>
-      </div>
-      <Link href="/app/export" className="btn-quiet">
-        Export
-      </Link>
-    </section>
+    </>
+    )}
 
     <form action={signOut} className="flex flex-wrap items-center gap-3 border-t border-line pt-6 text-sm">
       <span className="text-muted">Signed in as {email}</span>
