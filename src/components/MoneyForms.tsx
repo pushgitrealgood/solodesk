@@ -35,7 +35,7 @@ export function AddTransaction({ options, defaultFor = "" }: { options: ForOptio
           ))}
         </div>
         <input name="date" type="date" required aria-label="Date" className="input w-36" defaultValue={new Date().toISOString().slice(0, 10)} />
-        <input name="amount" inputMode="decimal" required aria-label="Amount (£)" className="input w-24 text-right" placeholder="£0.00" />
+        <input name="amount" inputMode="decimal" required pattern="\s*£?\s*[\d,]*\.?\d+\s*" title="An amount like 45 or 45.50" aria-label="Amount (£)" className="input w-24 text-right" placeholder="£0.00" />
         <select name="category" aria-label="Category" className="input w-48" value={category} onChange={(e) => setCategory(e.target.value)}>
           {categories.map((c) => (
             <option key={c.name}>{c.name}</option>

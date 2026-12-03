@@ -63,7 +63,14 @@ export function WhiteLabel({ b, ready, allowed, portalTarget }: { b: Business | 
             <span className="pb-2">@</span>
             <label className="min-w-48 flex-1">
               <span className="label">Your domain</span>
-              <input name="domain" required placeholder="beckymoss.design" className="input" />
+              <input
+                name="domain"
+                required
+                pattern="\s*([a-zA-Z0-9\-]+\.)+[a-zA-Z]{2,}\s*"
+                title="A domain like beckymoss.design, without https:// or a slash"
+                placeholder="beckymoss.design"
+                className="input"
+              />
             </label>
             <Submit className="btn">Set up</Submit>
           </form>
@@ -101,7 +108,14 @@ export function WhiteLabel({ b, ready, allowed, portalTarget }: { b: Business | 
           <form action={startPortalDomainAction} className="flex flex-wrap items-end gap-2">
             <label className="min-w-48 flex-1">
               <span className="label">Web address</span>
-              <input name="host" required placeholder="clients.beckymoss.design" className="input" />
+              <input
+                name="host"
+                required
+                pattern="\s*([a-zA-Z0-9\-]+\.){2,}[a-zA-Z]{2,}\s*"
+                title="An address like clients.beckymoss.design, without https:// or a slash"
+                placeholder="clients.beckymoss.design"
+                className="input"
+              />
             </label>
             <Submit className="btn">Set up</Submit>
           </form>

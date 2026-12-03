@@ -87,7 +87,7 @@ export async function Diary({ month, taxDates }: { month?: string; taxDates: { d
       title="Diary"
       meta={[overdue.length && `${overdue.length} overdue`, `${dueThisWeek} this week`].filter(Boolean).join(" · ")}
     >
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {/* the month */}
         <div>
           <div className="mb-2 flex items-center gap-2">

@@ -77,7 +77,15 @@ export async function respondProof(key: string, proofId: string, decision: "appr
   if (decision !== "approved" && decision !== "changes") return;
   const comment = String(fd.get("comment") ?? "").trim().slice(0, 5000);
   const name = String(fd.get("name") ?? "").trim().slice(0, 100) || client.contact_name || client.name;
-  await db.from("proofs").update({ status: decision, client_comment: comment, responded_by: name, responded_at: new Date().toISOString() }).eq("id", proofId);
+  // only while still waiting, so a double click doesn't add the change list twice
+  const { data: claimed } = await db
+    .from("proofs")
+    .update({ status: decision, client_comment: comment, responded_by: name, responded_at: new Date().toISOString() })
+    .eq("id", proofId)
+    .eq("status", "waiting")
+    .select("id")
+    .maybeSingle();
+  if (!claimed) return;
   // each line of a change request becomes a checklist item the designer ticks off
   if (decision === "changes" && comment) {
     const lines = comment

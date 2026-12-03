@@ -10,8 +10,10 @@ import { Respond } from "./Respond";
 export const metadata: Metadata = { title: "Quote", robots: { index: false, follow: false } };
 
 /** One quote from its private link: read it, then accept (with your name) or decline, confirming with the client-page PIN. */
-export default async function SharedQuote({ params }: PageProps<"/q/[token]">) {
+export default async function SharedQuote({ params, searchParams }: PageProps<"/q/[token]">) {
   const { token } = await params;
+  const { respond } = await searchParams;
+  const initial = respond === "accepted" || respond === "declined" ? respond : null;
   if (!isToken(token)) notFound();
   const db = createAdminClient();
   const { data: quote } = await db.from("quotes").select("*").eq("share_token", token).neq("status", "draft").maybeSingle<Quote & { owner_id: string }>();
@@ -37,7 +39,7 @@ export default async function SharedQuote({ params }: PageProps<"/q/[token]">) {
       </div>
       <QuoteDocument quote={quote} business={business} client={client} />
       {quote.status === "sent" && (
-        <Respond token={token} defaultName={clientRow?.contact_name ?? ""} needsPin={needsPin} business={business?.name || "us"} />
+        <Respond token={token} defaultName={clientRow?.contact_name ?? ""} needsPin={needsPin} business={business?.name || "us"} initial={initial} />
       )}
     </div>
   );

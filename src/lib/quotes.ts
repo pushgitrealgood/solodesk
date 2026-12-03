@@ -7,14 +7,20 @@ import type { InvoiceItem } from "@/lib/types";
  * Accepting starts the project (itemised when the quote has several lines) and, with a deposit, sends the deposit invoice.
  */
 export async function respondToQuote(quoteId: string, clientId: string, decision: string, name: string) {
+  if (decision !== "accepted" && decision !== "declined") return false;
   const db = createAdminClient();
-  const { data: quote } = await db.from("quotes").select("*").eq("id", quoteId).eq("client_id", clientId).eq("status", "sent").maybeSingle();
-  if (!quote || (decision !== "accepted" && decision !== "declined")) return false;
   const now = new Date().toISOString();
-  if (decision === "declined") {
-    await db.from("quotes").update({ status: "declined", accepted_by: name, responded_at: now }).eq("id", quoteId);
-    return true;
-  }
+  // claim it in one conditional update, so a double click or two tabs can't start two projects / deposit invoices
+  const { data: quote } = await db
+    .from("quotes")
+    .update({ status: decision, accepted_by: name, responded_at: now })
+    .eq("id", quoteId)
+    .eq("client_id", clientId)
+    .eq("status", "sent")
+    .select("*")
+    .maybeSingle();
+  if (!quote) return false;
+  if (decision === "declined") return true;
   const owner = quote.owner_id as string;
   const total = Number(quote.total);
   const items = (quote.items as InvoiceItem[]) ?? [];
@@ -26,7 +32,7 @@ export async function respondToQuote(quoteId: string, clientId: string, decision
     const { data: p } = await db.from("projects").insert({ owner_id: owner, client_id: clientId, name: quote.title, status: "active", shared: true, ...pricing }).select("id").single();
     projectId = p?.id ?? null;
   }
-  await db.from("quotes").update({ status: "accepted", accepted_by: name, responded_at: now, project_id: projectId }).eq("id", quoteId);
+  if (projectId !== quote.project_id) await db.from("quotes").update({ project_id: projectId }).eq("id", quoteId);
 
   if (quote.deposit_percent > 0 && total > 0) {
     const [{ data: number }, { data: biz }] = await Promise.all([

@@ -568,16 +568,19 @@ export async function addReminder(fd: FormData) {
 
 const isLink = (s: string) => /^https:\/\/[^\s]+$/i.test(s) && s.length < 2000;
 
-/** A new version for the client to approve: a link (Figma etc.) or a file already uploaded to the user's storage folder. */
-export async function addProof(fd: FormData) {
+/**
+ * A new version for the client to approve: a link (Figma etc.) or a file already uploaded to the user's storage folder.
+ * Returns what's wrong rather than throwing (thrown messages are hidden in production, so the form couldn't show them).
+ */
+export async function addProof(fd: FormData): Promise<{ error?: string }> {
   const { supabase, userId } = await requireUser();
   const project_id = uuid(str(fd, "project_id"));
   const url = str(fd, "url");
   const file_path = str(fd, "file_path");
-  if (!project_id) return;
-  if (url && !isLink(url)) throw new Error("Paste a full https:// link");
-  if (file_path && !file_path.startsWith(`${userId}/`)) throw new Error("Upload the file again");
-  if (!url && !file_path) throw new Error("Add a link or a file");
+  if (!project_id) return { error: "That project wasn't found" };
+  if (url && !isLink(url)) return { error: "Paste a full link starting https://" };
+  if (file_path && !file_path.startsWith(`${userId}/`)) return { error: "Upload the file again" };
+  if (!url && !file_path) return { error: "Add a link or a file for the client to look at" };
   const { data: last } = await supabase.from("proofs").select("version").eq("project_id", project_id).order("version", { ascending: false }).limit(1).maybeSingle();
   check(
     await supabase.from("proofs").insert({
@@ -592,6 +595,7 @@ export async function addProof(fd: FormData) {
     }),
   );
   refresh();
+  return {};
 }
 
 export async function deleteProof(id: string) {

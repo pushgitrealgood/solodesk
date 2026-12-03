@@ -44,15 +44,20 @@ export function ProofForm({ projectId, userId }: { projectId: string; userId: st
           setError("");
           try {
             const file = fd.get("file");
+            if (!String(fd.get("url") ?? "").trim() && !(file instanceof File && file.size > 0)) {
+              setError(kind === "website" ? "Add the link to the page to check" : "Add a link or a file for the client to look at");
+              return;
+            }
             if (file instanceof File && file.size > 0) {
               fd.set("file_path", await upload(userId, "proofs", file));
               fd.set("file_type", file.type);
             }
             fd.delete("file");
-            await addProof(fd);
+            const result = await addProof(fd);
+            if (result?.error) return setError(result.error);
             form.current?.reset();
           } catch (e) {
-            setError(e instanceof Error ? e.message : "That didn't work");
+            setError(e instanceof Error && !/Minified React error|Server Components render/.test(e.message) ? e.message : "That didn't send. Check your connection and try again.");
           }
         })
       }
@@ -84,7 +89,11 @@ export function ProofForm({ projectId, userId }: { projectId: string; userId: st
           {pending ? "Sending…" : "Send for approval"}
         </button>
       </div>
-      {error && <p className="text-xs text-bad">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-bad">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

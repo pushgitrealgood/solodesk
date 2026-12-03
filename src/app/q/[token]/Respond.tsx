@@ -3,14 +3,31 @@
 import { useActionState, useState } from "react";
 import { respondByLink, type RespondState } from "./actions";
 
-/** Accept / Decline, then a confirm step that asks for the client-page PIN (when they have one). */
-export function Respond({ token, defaultName, needsPin, business }: { token: string; defaultName: string; needsPin: boolean; business: string }) {
-  const [decision, setDecision] = useState<"accepted" | "declined" | null>(null);
-  const [state, action, pending] = useActionState<RespondState, FormData>(respondByLink.bind(null, token), null);
+type Decision = "accepted" | "declined";
+
+/**
+ * Accept / Decline, then a confirm step that asks for the client-page PIN (when they have one). The buttons are links
+ * (?respond=accepted), so on a slow phone a tap before the JavaScript has loaded still opens the confirm step.
+ */
+export function Respond({ token, defaultName, needsPin, business, initial }: { token: string; defaultName: string; needsPin: boolean; business: string; initial: Decision | null }) {
+  const [decision, setDecision] = useState<Decision | null>(initial);
+  const pick = (d: Decision | null) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    setDecision(d);
+    history.replaceState(null, "", d ? `?respond=${d}` : location.pathname);
+  };
+  // a dropped connection keeps the form and says so, instead of replacing the page
+  const [state, action, pending] = useActionState<RespondState, FormData>(async (prev, fd) => {
+    try {
+      return await respondByLink(token, prev, fd);
+    } catch {
+      return { error: navigator.onLine ? "That didn't go through. Please try again." : "You're offline. Check your connection and try again." };
+    }
+  }, null);
   const accepting = decision === "accepted";
 
   return (
-    <form action={action} className="no-print space-y-3 rounded-md border border-line bg-paper p-4">
+    <form id="respond" action={action} className="no-print space-y-3 rounded-md border border-line bg-paper p-4">
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-48 flex-1">
           <span className="label">Your name</span>
@@ -18,12 +35,12 @@ export function Respond({ token, defaultName, needsPin, business }: { token: str
         </label>
         {!decision && (
           <>
-            <button type="button" className="btn" onClick={() => setDecision("accepted")}>
+            <a href="?respond=accepted#respond" role="button" className="btn" onClick={pick("accepted")}>
               Accept quote
-            </button>
-            <button type="button" className="btn-quiet" onClick={() => setDecision("declined")}>
+            </a>
+            <a href="?respond=declined#respond" role="button" className="btn-quiet" onClick={pick("declined")}>
               Decline
-            </button>
+            </a>
           </>
         )}
       </div>
@@ -41,11 +58,15 @@ export function Respond({ token, defaultName, needsPin, business }: { token: str
             <button className={accepting ? "btn" : "btn-quiet"} disabled={pending}>
               {pending ? "Confirming…" : accepting ? "Confirm and accept" : "Confirm and decline"}
             </button>
-            <button type="button" className="btn-danger" onClick={() => setDecision(null)} disabled={pending}>
+            <a href="?#respond" role="button" className="btn-danger" onClick={pick(null)} aria-disabled={pending}>
               Back
-            </button>
+            </a>
           </div>
-          {state?.error && <p className="text-sm text-bad">{state.error}</p>}
+          {state?.error && (
+            <p role="alert" className="text-sm text-bad">
+              {state.error}
+            </p>
+          )}
           {needsPin && <p className="text-xs text-muted">The same PIN you use for your client page. Don&apos;t have it? Ask {business}.</p>}
         </div>
       )}
