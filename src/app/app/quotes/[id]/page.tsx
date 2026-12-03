@@ -6,7 +6,7 @@ import { ConfirmSubmit, PrintButton, Submit } from "@/components/ui";
 import { date } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import type { Business, Client, Quote } from "@/lib/types";
-import { deleteQuote, saveQuote, sendToClientPage, setQuoteStatus } from "../../actions";
+import { deleteQuote, markQuoteSent, saveQuote, sendToClientPage, setQuoteOnPage, setQuoteStatus } from "../../actions";
 import { sendQuoteEmail } from "../../email-actions";
 import { BackLink } from "@/components/BackLink";
 import { SendPanel } from "@/components/SendPanel";
@@ -32,7 +32,7 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
   return (
     <div className="space-y-6">
       <div className="no-print flex flex-wrap items-center gap-3">
-        <BackLink fallback={`/app/clients/${quote.client_id}/money`}>← Back</BackLink>
+        <BackLink fallback="/app/quotes">← Back</BackLink>
         <h1 className="h1">Quote {quote.number}</h1>
         <span className={`pill ${TONE[quote.status]}`}>{LABEL[quote.status]}</span>
         <div className="ml-auto flex flex-wrap gap-2">
@@ -48,7 +48,7 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
       </div>
       {quote.status === "sent" && (
         <p className="no-print text-sm text-muted">
-          {client?.contact_name || client?.name} can accept or decline it on their client page or from the private link.{" "}
+          {client?.contact_name || client?.name} can accept or decline it {quote.on_client_page ? "on their client page or " : ""}from the private link.{" "}
           When they accept, the project starts{quote.deposit_percent > 0 ? " and the deposit invoice is sent" : ""}.
         </p>
       )}
@@ -68,9 +68,12 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
           kind="quote"
           draft={quote.status === "draft"}
           sendToPage={sendToClientPage.bind(null, "quotes", quote.id)}
+          markSent={markQuoteSent.bind(null, quote.id)}
+          onPage={quote.on_client_page}
+          setOnPage={setQuoteOnPage.bind(null, quote.id)}
           emailAction={sendQuoteEmail.bind(null, quote.id)}
           emailReady={emailReady()}
-        emailOff={business?.email_on === false}
+          emailOff={business?.email_on === false}
           clientName={client?.contact_name || client?.name || "the client"}
           clientEmail={client?.email ?? ""}
           portalOn={!!client?.pin_hash}

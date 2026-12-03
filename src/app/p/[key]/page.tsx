@@ -54,7 +54,7 @@ export default async function PortalPage({ params }: PageProps<"/p/[key]">) {
     db.from("tasks").select("*").in("project_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).eq("visible_to_client", true).order("done").order("position").returns<Task[]>(),
     db.from("invoices").select("*").eq("client_id", client.id).neq("status", "draft").order("issue_date", { ascending: false }).returns<Invoice[]>(),
     db.from("proofs").select("*").in("project_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).order("version", { ascending: false }).returns<Proof[]>(),
-    db.from("quotes").select("*").eq("client_id", client.id).neq("status", "draft").order("created_at", { ascending: false }).returns<Quote[]>(),
+    db.from("quotes").select("*").eq("client_id", client.id).neq("status", "draft").eq("on_client_page", true).order("created_at", { ascending: false }).returns<Quote[]>(),
   ]);
   const openQuotes = (quotes ?? []).filter((q) => q.status === "sent");
   const today = new Date().toISOString().slice(0, 10);

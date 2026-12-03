@@ -13,6 +13,9 @@ export function SendPanel({
   kind,
   draft,
   sendToPage,
+  markSent,
+  onPage = true,
+  setOnPage,
   emailAction,
   emailReady,
   emailOff,
@@ -27,6 +30,11 @@ export function SendPanel({
   kind: "invoice" | "quote";
   draft: boolean;
   sendToPage: () => Promise<void>;
+  /** Mark it Sent without putting it on the client page (quotes). */
+  markSent?: () => Promise<void>;
+  /** Whether a sent one shows on the client page (quotes can be taken off). */
+  onPage?: boolean;
+  setOnPage?: (on: boolean) => Promise<void>;
   emailAction: (prev: SendState) => Promise<SendState>;
   emailReady: boolean;
   /** The business switched emailing clients off (Account → Connections). */
@@ -49,10 +57,24 @@ export function SendPanel({
           <form action={sendToPage}>
             <Submit className="btn-quiet py-1">Send to client page</Submit>
           </form>
+        ) : !onPage ? (
+          <p className="text-muted">Sent, not on {clientName}&apos;s client page.</p>
         ) : portalOn ? (
           <p className="text-good">✓ Showing on {clientName}&apos;s client page</p>
         ) : (
           <p className="text-muted">Sent. Their client page is off, so email it or share the link.</p>
+        )}
+        {draft && markSent && (
+          <form action={markSent}>
+            <Submit className="link text-xs" pendingText="Marking…">
+              Mark as sent (not on client page)
+            </Submit>
+          </form>
+        )}
+        {!draft && setOnPage && portalOn && (
+          <form action={setOnPage.bind(null, !onPage)}>
+            <Submit className="link text-xs">{onPage ? "Take off client page" : "Show on client page"}</Submit>
+          </form>
         )}
         {draft && <p className="text-xs text-muted">Drafts are only visible to you.</p>}
       </div>

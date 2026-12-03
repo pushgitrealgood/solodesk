@@ -2,7 +2,7 @@ import type { SectionPrefs } from "./types";
 
 export type SectionDef = { id: string; label: string };
 
-/** The sidebar's own pages (below Home). Money holds invoices, money in & out and tax as tabs; the month-by-month chart is on Home. */
+/** The sidebar's own pages (below Home). Money holds invoices, quotes, money in & out and tax as tabs; the month-by-month chart is on Home. */
 export const OVERVIEW_SECTIONS: SectionDef[] = [
   { id: "clients", label: "Clients" },
   { id: "diary", label: "Diary" },
@@ -12,6 +12,7 @@ export const OVERVIEW_SECTIONS: SectionDef[] = [
 
 export const MONEY_TABS = [
   { id: "invoices", label: "Invoices", path: "/app/invoices" },
+  { id: "quotes", label: "Quotes", path: "/app/quotes" },
   { id: "money", label: "In & out", path: "/app/money" },
   { id: "tax", label: "Tax", path: "/app/tax" },
 ];
@@ -45,6 +46,7 @@ export const OVERVIEW_PATH: Record<string, string> = {
   time: "/app/time",
   // pages reached through Money's tabs (base for their own links)
   invoices: "/app/invoices",
+  quotes: "/app/quotes",
   tax: "/app/tax",
 };
 export const OVERVIEW_MATCH: Record<string, string[]> = {

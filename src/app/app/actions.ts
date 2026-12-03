@@ -932,7 +932,23 @@ export async function setLogo(url: string | null) {
 export async function sendToClientPage(table: "invoices" | "quotes", id: string) {
   const { supabase } = await requireUser();
   if (!uuid(id) || (table !== "invoices" && table !== "quotes")) return;
-  check(await supabase.from(table).update({ status: "sent" }).eq("id", id).eq("status", "draft"));
+  check(await supabase.from(table).update(table === "quotes" ? { status: "sent", on_client_page: true } : { status: "sent" }).eq("id", id).eq("status", "draft"));
+  refresh();
+}
+
+/** A draft quote becomes Sent without going on the client's page (you sent it yourself); the private link still opens it. */
+export async function markQuoteSent(id: string) {
+  const { supabase } = await requireUser();
+  if (!uuid(id)) return;
+  check(await supabase.from("quotes").update({ status: "sent", on_client_page: false }).eq("id", id).eq("status", "draft"));
+  refresh();
+}
+
+/** Show a sent quote on the client's page, or take it off (it stays Sent). */
+export async function setQuoteOnPage(id: string, on: boolean) {
+  const { supabase } = await requireUser();
+  if (!uuid(id)) return;
+  check(await supabase.from("quotes").update({ on_client_page: on }).eq("id", id));
   refresh();
 }
 

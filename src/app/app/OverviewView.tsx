@@ -5,14 +5,14 @@ import { resolveRange } from "@/lib/range";
 import { RangePicker } from "@/components/RangePicker";
 import { Diary } from "./Diary";
 import { TimeSummary } from "./TimeSummary";
-import { InvoiceBadge } from "@/components/badges";
+import { InvoiceBadge, QuoteBadge } from "@/components/badges";
 import { AddTransaction, ImportCsv } from "@/components/MoneyForms";
 import { MonthBars } from "@/components/MonthBars";
 import { QuickInvoice } from "@/components/QuickInvoice";
 import { Section, SectionPage } from "@/components/Section";
 import { SortTable } from "@/components/SortTable";
 import { Reveal } from "@/components/Reveal";
-import { ActionButton, AutoSelect } from "@/components/ui";
+import { ActionButton, AutoSelect, Submit } from "@/components/ui";
 import { date, money, money0, pct, relDays } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import {
@@ -33,12 +33,12 @@ import {
   yearFigures,
   yearProgress,
 } from "@/lib/tax";
-import type { Business, Invoice, Transaction } from "@/lib/types";
+import type { Business, Invoice, Quote, Transaction } from "@/lib/types";
 import { forOptions, forValue } from "@/lib/forOptions";
 import { mtdKey, mtdQuarters } from "@/lib/mtd";
 import { can } from "@/lib/plans";
 import { MtdQuarters } from "./Mtd";
-import { deleteTransaction, setTransactionCategory, setTransactionFor } from "./actions";
+import { createQuote, deleteTransaction, setTransactionCategory, setTransactionFor } from "./actions";
 
 
 /** Everything that isn't about one client, on one page: the year's numbers, what's coming up, invoices, money in and out, and tax. */
@@ -53,7 +53,7 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
   const year = taxYear(startYear);
   const today = todayIso();
 
-  const [{ data: business }, { data: txns }, { data: invoices }, { data: projects }, { data: clients }, { data: last12 }, { data: rangeTxns }] = await Promise.all([
+  const [{ data: business }, { data: txns }, { data: invoices }, { data: projects }, { data: clients }, { data: last12 }, { data: rangeTxns }, { data: quotes }] = await Promise.all([
     supabase.from("businesses").select("*").eq("owner_id", userId).maybeSingle<Business>(),
     supabase.from("transactions").select("*").gte("date", year.from).lte("date", year.to).order("date", { ascending: false }).order("created_at", { ascending: false }).returns<Transaction[]>(),
     supabase.from("invoices").select("*").or(`status.neq.paid,and(issue_date.gte.${range.from},issue_date.lte.${range.to})`).order("issue_date", { ascending: false }).order("number", { ascending: false }).returns<Invoice[]>(),
@@ -61,6 +61,7 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
     supabase.from("clients").select("id, name, status").order("name"),
     supabase.from("transactions").select("amount").eq("kind", "income").gte("date", isoDaysFromToday(-365)),
     supabase.from("transactions").select("*").gte("date", range.from).lte("date", range.to).order("date", { ascending: false }).order("created_at", { ascending: false }).returns<Transaction[]>(),
+    section === "quotes" ? supabase.from("quotes").select("*").order("created_at", { ascending: false }).returns<Quote[]>() : Promise.resolve({ data: null as Quote[] | null }),
   ]);
 
   const plan = business?.student_loan_plan ?? null;
@@ -194,6 +195,65 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
             />
           ) : (
             <p className="text-sm text-muted">No invoices yet. Make one here or from a client.</p>
+          )}
+        </Section>
+    ),
+    quotes: (
+        <Section
+          id="quotes"
+          title="Quotes"
+          meta={quotes?.length ? `${quotes.filter((q) => q.status === "sent").length || "none"} awaiting reply · ${quotes.filter((q) => q.status === "draft").length || "no"} drafts` : undefined}
+          actions={
+            (clients ?? []).some((c) => c.status !== "past") && (
+              <form action={createQuote} className="flex gap-2">
+                <select name="client_id" className="input py-1" aria-label="Client" required defaultValue="">
+                  <option value="" disabled>
+                    Client…
+                  </option>
+                  {(clients ?? [])
+                    .filter((c) => c.status !== "past")
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
+                <Submit className="btn-quiet py-1" pendingText="Creating…">
+                  + Quote
+                </Submit>
+              </form>
+            )
+          }
+        >
+          {quotes?.length ? (
+            <SortTable
+              columns={[{ label: "Number" }, { label: "Client" }, { label: "For" }, { label: "Created" }, { label: "Valid until" }, { label: "Amount", right: true }, { label: "Status", right: true }]}
+              initial={3}
+              rows={quotes.map((q) => ({
+                key: q.id,
+                sort: [q.number, clientName(q.client_id), q.title, q.created_at, q.valid_until ?? "", Number(q.total), ["sent", "draft", "accepted", "declined"].indexOf(q.status)],
+                cells: [
+                  <Link key="n" href={`/app/quotes/${q.id}`} className="font-medium hover:text-brand">
+                    {q.number}
+                  </Link>,
+                  <Link key="c" href={`/app/clients/${q.client_id}/money`} className="hover:text-brand">
+                    {clientName(q.client_id)}
+                  </Link>,
+                  <Link key="t" href={`/app/quotes/${q.id}`} className="hover:text-brand">
+                    {q.title}
+                  </Link>,
+                  <span key="d" className="text-muted">{date(q.created_at)}</span>,
+                  <span key="v" className={q.status === "sent" && q.valid_until && q.valid_until < today ? "text-bad" : "text-muted"}>{date(q.valid_until)}</span>,
+                  money(q.total),
+                  <span key="s" className="whitespace-nowrap">
+                    {q.status === "sent" && !q.on_client_page && <span className="mr-1.5 text-xs text-muted">not on page</span>}
+                    <QuoteBadge status={q.status} />
+                  </span>,
+                ],
+              }))}
+            />
+          ) : (
+            <p className="text-sm text-muted">No quotes yet. Make one here or from a client.</p>
           )}
         </Section>
     ),

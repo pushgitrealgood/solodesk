@@ -1,4 +1,4 @@
-import { PROJECT_STATUS, CLIENT_STATUS, type ProjectStatus, type ClientStatus, type InvoiceStatus } from "@/lib/types";
+import { PROJECT_STATUS, CLIENT_STATUS, type ProjectStatus, type ClientStatus, type InvoiceStatus, type QuoteStatus } from "@/lib/types";
 
 const projectTone: Record<ProjectStatus, string> = {
   enquiry: "bg-brand-soft text-brand",
@@ -19,3 +19,7 @@ export function InvoiceBadge({ status, dueDate }: { status: InvoiceStatus; dueDa
   const label = { draft: "Draft", sent: "Sent", paid: "Paid" }[status];
   return <span className={`pill ${tone}`}>{label}</span>;
 }
+
+const quoteTone: Record<QuoteStatus, string> = { draft: "bg-line text-muted", sent: "bg-warn-soft text-warn", accepted: "bg-good-soft text-good", declined: "bg-bad-soft text-bad" };
+const quoteLabel: Record<QuoteStatus, string> = { draft: "Draft", sent: "Sent", accepted: "Accepted", declined: "Declined" };
+export const QuoteBadge = ({ status }: { status: QuoteStatus }) => <span className={`pill ${quoteTone[status]}`}>{quoteLabel[status]}</span>;

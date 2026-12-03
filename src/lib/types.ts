@@ -192,6 +192,8 @@ export interface Quote {
   deposit_percent: number;
   notes: string;
   status: QuoteStatus;
+  /** false: marked Sent but not shown on the client's page (the private link still works). */
+  on_client_page: boolean;
   valid_until: string | null;
   accepted_by: string;
   responded_at: string | null;

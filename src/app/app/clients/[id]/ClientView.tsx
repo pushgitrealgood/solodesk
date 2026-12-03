@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { notFound } from "next/navigation";
-import { ClientBadge, InvoiceBadge, ProjectBadge } from "@/components/badges";
+import { ClientBadge, InvoiceBadge, ProjectBadge, QuoteBadge } from "@/components/badges";
 import { ClientFields } from "@/components/ClientFields";
 import { Section, SectionPage } from "@/components/Section";
 import { SortTable } from "@/components/SortTable";
@@ -41,8 +41,6 @@ import {
 
 const ORDER: ProjectStatus[] = ["active", "quoted", "enquiry", "on_hold", "done"];
 const stageOptions = ORDER.map((s) => ({ value: s, label: PROJECT_STATUS[s] }));
-const QUOTE_TONE = { draft: "bg-line text-muted", sent: "bg-warn-soft text-warn", accepted: "bg-good-soft text-good", declined: "bg-bad-soft text-bad" };
-const QUOTE_LABEL = { draft: "Draft", sent: "Sent", accepted: "Accepted", declined: "Declined" };
 
 /** One client, everything about them on one page: projects (with to-dos, requests and messages), invoices, their client page and details. */
 export async function ClientView({ id, section }: { id: string; section: string }) {
@@ -341,7 +339,7 @@ export async function ClientView({ id, section }: { id: string; section: string 
                     <td className="hidden text-muted sm:table-cell">{date(q.created_at)}</td>
                     <td className="text-right">{money(q.total)}</td>
                     <td className="text-right">
-                      <span className={`pill ${QUOTE_TONE[q.status]}`}>{QUOTE_LABEL[q.status]}</span>
+                      <QuoteBadge status={q.status} />
                     </td>
                   </tr>
                 ))}
