@@ -20,9 +20,9 @@ export default function Tools() {
       intro={<p>Quick calculators for the money side of working for yourself. Free, nothing to sign up for.</p>}
       cta={{ heading: "Clients, invoices and tax in one place", text: "DeskPop gives each client a page, sends quotes they accept online, chases late invoices and keeps your tax figures up to date." }}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {TOOLS.map((t) => (
-          <Link key={t.href} href={t.href} className="block rounded-md border border-line p-4 hover:bg-paper">
+          <Link key={t.href} href={t.href} className="block rounded-md border border-line p-5 hover:bg-paper">
             <p className="font-semibold text-brand">{t.title}</p>
             <p className="mt-1 text-sm text-muted">{t.text}</p>
           </Link>

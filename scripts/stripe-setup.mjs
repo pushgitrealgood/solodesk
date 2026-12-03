@@ -77,11 +77,18 @@ console.log("✓ Billing portal");
 const url = `${SITE}/api/webhooks/stripe`;
 const hooks = (await api("webhook_endpoints", { limit: 100 }, "GET")).data.filter((h) => h.url === url);
 for (const [connect, events, name] of [
-  [false, ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"], "STRIPE_WEBHOOK_SECRET"],
+  [false, ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "invoice.paid", "charge.refunded"], "STRIPE_WEBHOOK_SECRET"],
   [true, ["checkout.session.completed", "account.updated"], "STRIPE_CONNECT_WEBHOOK_SECRET"],
 ]) {
   if (hooks.some((h) => events.every((e) => h.enabled_events.includes(e)) && h.enabled_events.length === events.length)) {
     console.log(`• ${name}: endpoint already exists; its signing secret is in the Stripe dashboard (Developers → Webhooks)`);
+    continue;
+  }
+  // the same endpoint with an older list of events: update it (keeps its signing secret) rather than adding a second one
+  const older = hooks.find((h) => Boolean(h.application) === false && (connect ? h.enabled_events.includes("account.updated") : h.enabled_events.includes("customer.subscription.updated")));
+  if (older) {
+    await api(`webhook_endpoints/${older.id}`, Object.fromEntries(events.map((e, i) => [`enabled_events[${i}]`, e])));
+    console.log(`✓ ${name}: endpoint updated with ${events.join(", ")}`);
     continue;
   }
   const hook = await api("webhook_endpoints", { url, connect, ...Object.fromEntries(events.map((e, i) => [`enabled_events[${i}]`, e])) });

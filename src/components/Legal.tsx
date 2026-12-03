@@ -41,6 +41,12 @@ export function LegalFooter() {
         <Link href="/tools" className="hover:text-ink">
           Free tools
         </Link>
+        <Link href="/guides" className="hover:text-ink">
+          Guides
+        </Link>
+        <Link href="/affiliates" className="hover:text-ink">
+          Affiliates
+        </Link>
         <Link href="/terms" className="hover:text-ink">
           Terms
         </Link>

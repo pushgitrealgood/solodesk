@@ -33,6 +33,7 @@ export default function Privacy() {
         <li>Account details: email address, and anything you add in Account (business name, your name, address, logo, payment details for your invoices).</li>
         <li>What you create in DeskPop: clients, projects, to-dos, approvals and files, invoices, quotes, time, money in and out, receipts.</li>
         <li>Billing: your plan and subscription status. Card details are handled by Stripe; we never see or store your card number.</li>
+        <li>If you signed up from an invite or partner link: the code in that link, so we can give the reward. The person or partner who invited you sees only how many sign-ups and payments their link brought, never your details.</li>
         <li>Technical data: sign-in sessions, and basic logs our hosting providers keep for security and reliability.</li>
         <li>When your clients use their client page or a private link: their name if they type it, their approvals, comments and quote responses, and when they open an invoice or quote.</li>
         {(PLAUSIBLE || GOOGLE_ON) && (

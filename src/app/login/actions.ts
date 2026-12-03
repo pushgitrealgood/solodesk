@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cleanCode } from "@/lib/referral-code";
 import { siteUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,9 +16,11 @@ export async function sendLink(_prev: LoginState | null, fd: FormData): Promise<
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter your email address" };
   const supabase = await createClient();
+  // an invite / partner code rides along in the link (and on a new account's metadata), not in a cookie
+  const via = cleanCode(fd.get("via"));
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: `${await siteUrl()}/auth/callback`, shouldCreateUser: true },
+    options: { emailRedirectTo: `${await siteUrl()}/auth/callback${via ? `?via=${via}` : ""}`, shouldCreateUser: true, ...(via ? { data: { via } } : {}) },
   });
   if (error) return { error: error.message };
   return { sent: email };
@@ -27,12 +30,13 @@ export async function sendLink(_prev: LoginState | null, fd: FormData): Promise<
 export const googleReady = async () => process.env.GOOGLE_SIGN_IN === "on";
 
 /** "Continue with Google": off to Google, back through /auth/callback (same as the email link). New Google users get an account. */
-export async function signInWithGoogle() {
+export async function signInWithGoogle(fd?: FormData) {
   if (!(await googleReady())) redirect("/login");
   const supabase = await createClient();
+  const via = cleanCode(fd?.get("via"));
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${await siteUrl()}/auth/callback`, queryParams: { prompt: "select_account" } },
+    options: { redirectTo: `${await siteUrl()}/auth/callback${via ? `?via=${via}` : ""}`, queryParams: { prompt: "select_account" } },
   });
   if (error || !data.url) redirect("/login?error=google");
   redirect(data.url);

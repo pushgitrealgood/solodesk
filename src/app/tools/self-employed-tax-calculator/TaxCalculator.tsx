@@ -37,7 +37,7 @@ export function TaxCalculator() {
   ];
 
   return (
-    <div className="grid gap-6 rounded-md border border-line p-5 md:grid-cols-2">
+    <div className="grid gap-8 rounded-md border border-line p-5 sm:p-7 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="space-y-3">
         <label className="block">
           <span className="label">Self-employed income for the year (£)</span>

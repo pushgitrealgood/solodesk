@@ -7,6 +7,7 @@ export const ACCOUNT_TABS = [
   { id: "menu", label: "Menu", href: "/app/settings?tab=menu" },
   { id: "plan", label: "Plan & billing", href: "/app/billing" },
   { id: "export", label: "Export", href: "/app/export" },
+  { id: "invite", label: "Invite friends", href: "/app/invite" },
 ] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number]["id"];
 

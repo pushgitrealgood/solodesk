@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { markInvoicePaid } from "@/lib/payments";
 import { priceEnv } from "@/lib/plans";
+import { applyPendingCredits, reverseForRefund, rewardPayment } from "@/lib/referrals";
 import { stripe, verifyStripeSignature } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/server";
 
 /**
  * Stripe webhook, two kinds of event at one address:
  *  - connected accounts (a sole trader's Stripe): a finished card payment marks its invoice paid; account.updated switches "Pay now" on
- *  - your own account: DeskPop subscriptions (checkout.session.completed, customer.subscription.*) set each business's plan
+ *  - your own account: DeskPop subscriptions (checkout.session.completed, customer.subscription.*) set each business's plan;
+ *    invoice.paid / charge.refunded drive referral rewards
  */
 export async function POST(req: Request) {
   const raw = await req.text();
@@ -33,6 +35,9 @@ export async function POST(req: Request) {
       await syncSubscription(obj.subscription);
     }
     if (event.type.startsWith("customer.subscription.") && typeof obj.id === "string") await syncSubscription(obj.id, event.type === "customer.subscription.deleted");
+    // referrals: a paid subscription invoice earns the referrer's reward; a refund takes a commission back
+    if (event.type === "invoice.paid" && typeof obj.id === "string" && typeof obj.customer === "string") await rewardPayment(obj as unknown as Parameters<typeof rewardPayment>[0]);
+    if (event.type === "charge.refunded" && typeof obj.id === "string") await reverseForRefund(obj as unknown as Parameters<typeof reverseForRefund>[0]);
   }
   return NextResponse.json({ received: true });
 }
@@ -55,4 +60,6 @@ async function syncSubscription(id: string, deleted = false) {
   const owner = sub.metadata?.owner_id;
   if (owner) await db.from("businesses").update(fields).eq("owner_id", owner);
   else await db.from("businesses").update(fields).eq("stripe_customer_id", sub.customer);
+  // any free months earned by inviting friends go on now that there's a customer
+  if (owner) await applyPendingCredits(owner).catch(() => {});
 }

@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { sendLink, signInWithGoogle, type LoginState } from "./actions";
 import { Submit } from "@/components/ui";
 
-export function LoginForm({ linkError, googleError, google }: { linkError: boolean; googleError?: boolean; google?: boolean }) {
+export function LoginForm({ linkError, googleError, google, via, invitedBy }: { linkError: boolean; googleError?: boolean; google?: boolean; via?: string; invitedBy?: string }) {
   const [state, action] = useActionState<LoginState | null, FormData>(sendLink, null);
   if (state?.sent) {
     return (
@@ -18,9 +18,15 @@ export function LoginForm({ linkError, googleError, google }: { linkError: boole
   }
   return (
     <div className="space-y-4">
+      {via && (
+        <p className="rounded-md bg-good-soft px-3 py-2 text-sm text-good">
+          {invitedBy ? `${invitedBy} invited you. ` : "You've been invited. "}Your first paid month is free if you upgrade.
+        </p>
+      )}
       {google && (
         <>
           <form action={signInWithGoogle}>
+            {via && <input type="hidden" name="via" value={via} />}
             <Submit className="btn-quiet flex w-full items-center justify-center gap-2 py-2" pendingText="Opening Google…">
               <GoogleMark /> Continue with Google
             </Submit>
@@ -30,6 +36,7 @@ export function LoginForm({ linkError, googleError, google }: { linkError: boole
         </>
       )}
     <form action={action} className="space-y-4">
+      {via && <input type="hidden" name="via" value={via} />}
       <div>
         <label className="label" htmlFor="email">
           Email
