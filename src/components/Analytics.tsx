@@ -1,0 +1,131 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import Script from "next/script";
+import { useEffect, useSyncExternalStore } from "react";
+import { ADS, ADS_LABELS, GA, GOOGLE_ON, PLAUSIBLE, PLAUSIBLE_SRC } from "@/lib/analytics";
+
+/**
+ * Site analytics, off until configured:
+ *  - Plausible (NEXT_PUBLIC_PLAUSIBLE_DOMAIN): cookieless, no consent needed.
+ *  - Google Analytics 4 (NEXT_PUBLIC_GA_ID) and/or Google Ads (NEXT_PUBLIC_GOOGLE_ADS_ID, with conversion labels
+ *    NEXT_PUBLIC_ADS_LABEL_SIGNUP / NEXT_PUBLIC_ADS_LABEL_UPGRADE): these set cookies, so nothing loads until the visitor
+ *    accepts in the banner.
+ * Client pages, quote / invoice / pay links and the calendar feed are never tracked: their addresses hold private tokens.
+ * Inside the app only events are sent (sign-up, upgrade), never page addresses.
+ */
+const CONSENT_KEY = "dp_consent";
+
+const PRIVATE = /^\/(p|q|i|pay|cal|auth)(\/|$)/;
+const IN_APP = /^\/app(\/|$)/;
+
+type Win = Window & { plausible?: ((e: string, o?: object) => void) & { q?: unknown[] }; dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void };
+
+const consented = () => typeof localStorage !== "undefined" && localStorage.getItem(CONSENT_KEY) === "yes";
+
+/** Send an event (e.g. "sign_up", "upgrade", "calculator_used") to whichever analytics are on. */
+export function track(event: string, props?: Record<string, string | number>) {
+  if (typeof window === "undefined" || PRIVATE.test(location.pathname)) return;
+  const w = window as Win;
+  if (PLAUSIBLE) w.plausible?.(event, props ? { props } : undefined);
+  if (GOOGLE_ON && consented() && w.gtag) {
+    if (GA) w.gtag("event", event, props ?? {});
+    const label = ADS_LABELS[event];
+    if (ADS && label) w.gtag("event", "conversion", { send_to: `${ADS}/${label}` });
+  }
+}
+
+function pageview(path: string) {
+  const w = window as Win;
+  if (PLAUSIBLE) w.plausible?.("pageview", { u: location.origin + path });
+  if (GA && consented() && w.gtag) w.gtag("event", "page_view", { page_location: location.origin + path, page_title: document.title });
+}
+
+// the visitor's cookie choice, read from localStorage ("server" while rendering on the server, so no banner flashes)
+const CONSENT_EVENT = "dp-consent";
+const subscribe = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  window.addEventListener(CONSENT_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(CONSENT_EVENT, cb);
+  };
+};
+const readConsent = () => (localStorage.getItem(CONSENT_KEY) as "yes" | "no" | null) ?? "unset";
+
+export function Analytics() {
+  const path = usePathname() ?? "/";
+  const google = useSyncExternalStore(subscribe, readConsent, () => "server" as const);
+  const isPrivate = PRIVATE.test(path);
+
+  // page views on public pages only (the app's addresses aren't sent)
+  useEffect(() => {
+    if (isPrivate || IN_APP.test(path)) return;
+    const t = setTimeout(() => pageview(path), 50);
+    return () => clearTimeout(t);
+  }, [path, isPrivate, google]);
+
+  if (isPrivate) return null;
+  const decide = (v: "yes" | "no") => {
+    localStorage.setItem(CONSENT_KEY, v);
+    window.dispatchEvent(new Event(CONSENT_EVENT));
+  };
+
+  return (
+    <>
+      {PLAUSIBLE && (
+        <>
+          <Script id="plausible-init" strategy="afterInteractive">
+            {`window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)}`}
+          </Script>
+          <Script src={PLAUSIBLE_SRC} data-domain={PLAUSIBLE} strategy="afterInteractive" />
+        </>
+      )}
+      {GOOGLE_ON && google === "yes" && (
+        <>
+          <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA || ADS}`} strategy="afterInteractive" />
+          <Script id="gtag-init" strategy="afterInteractive">
+            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}window.gtag=gtag;gtag('js',new Date());` +
+              (GA ? `gtag('config','${GA}',{send_page_view:false});` : "") +
+              (ADS ? `gtag('config','${ADS}');` : "")}
+          </Script>
+        </>
+      )}
+      {GOOGLE_ON && google === "unset" && (
+        <div role="dialog" aria-label="Cookies" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-md border border-line bg-white p-4 text-sm shadow-lg">
+          <p>
+            Can we use cookies to see how people find DeskPop (Google Analytics and Google Ads)? Nothing is shared from inside your account.{" "}
+            <a href="/cookies" className="link">
+              Cookies
+            </a>
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" className="btn py-1" onClick={() => decide("yes")}>
+              Accept
+            </button>
+            <button type="button" className="btn-quiet py-1" onClick={() => decide("no")}>
+              No thanks
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Fires an event once when the page loads with ?<param>=1 (e.g. after signing up), then tidies the address. */
+export function TrackOnLoad({ event, param, props }: { event: string; param: string; props?: Record<string, string | number> }) {
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (url.searchParams.get(param) !== "1") return;
+    const key = `dp_tracked_${event}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    // give the analytics scripts a moment to load (Plausible queues anyway)
+    const t = setTimeout(() => track(event, props), 1200);
+    url.searchParams.delete(param);
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+    return () => clearTimeout(t);
+  }, [event, param, props]);
+  return null;
+}

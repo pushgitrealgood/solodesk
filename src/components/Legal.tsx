@@ -12,7 +12,7 @@ export const OPERATOR = {
   ico: process.env.NEXT_PUBLIC_ICO_NUMBER || "",
   email: process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "hello@deskpop.co.uk",
 };
-export const LEGAL_UPDATED = "2 December 2026";
+export const LEGAL_UPDATED = "3 December 2026";
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -37,7 +37,10 @@ export function LegalFooter() {
   return (
     <footer className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-5 text-xs text-muted">
       <span>© {new Date().getFullYear()} DeskPop · For sole traders in the UK. Tax figures are estimates to help you plan, not tax advice.</span>
-      <nav className="flex gap-4">
+      <nav className="flex flex-wrap gap-4">
+        <Link href="/tools" className="hover:text-ink">
+          Free tools
+        </Link>
         <Link href="/terms" className="hover:text-ink">
           Terms
         </Link>

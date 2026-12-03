@@ -8,9 +8,14 @@ export async function GET(request: NextRequest) {
   url.search = "";
   if (code) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       url.pathname = "/app";
+      // a brand-new account (first confirmed sign-in just now): /app?welcome=1 lets analytics count the sign-up once
+      const u = data.user;
+      const first = u?.email_confirmed_at ?? u?.created_at;
+      if (first && Date.now() - Date.parse(first) < 10 * 60_000 && Math.abs(Date.parse(u?.last_sign_in_at ?? first) - Date.parse(first)) < 60_000)
+        url.searchParams.set("welcome", "1");
       return NextResponse.redirect(url);
     }
   }

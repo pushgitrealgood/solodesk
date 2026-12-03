@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage, OPERATOR } from "@/components/Legal";
+import { GA, ADS, GOOGLE_ON, PLAUSIBLE } from "@/lib/analytics";
 
 export const metadata: Metadata = { title: "Privacy policy", description: "How DeskPop collects, uses and protects personal data.", alternates: { canonical: "/privacy" } };
 
@@ -34,6 +35,14 @@ export default function Privacy() {
         <li>Billing: your plan and subscription status. Card details are handled by Stripe; we never see or store your card number.</li>
         <li>Technical data: sign-in sessions, and basic logs our hosting providers keep for security and reliability.</li>
         <li>When your clients use their client page or a private link: their name if they type it, their approvals, comments and quote responses, and when they open an invoice or quote.</li>
+        {(PLAUSIBLE || GOOGLE_ON) && (
+          <li>
+            Visits to our public website (the home page, free tools and legal pages): which pages are visited, where visitors came from, and whether they sign up or
+            upgrade.{PLAUSIBLE && " Plausible counts these without cookies or personal data."}
+            {GOOGLE_ON && " Google Analytics and Google Ads only do so if you accept cookies."} Nothing from inside your account, your client pages or private links
+            is included.
+          </li>
+        )}
       </ul>
 
       <h2>Why we use it, and our lawful basis</h2>
@@ -42,6 +51,8 @@ export default function Privacy() {
         <li>To take payment for paid plans and keep records (contract, legal obligation).</li>
         <li>To keep DeskPop secure, prevent abuse and fix problems (legitimate interests).</li>
         <li>To send you service emails, such as sign-in links and billing notices (contract). We don&apos;t send marketing without your consent.</li>
+        {PLAUSIBLE && <li>To count website visits and see which pages help people, with Plausible (legitimate interests; no cookies, no personal data).</li>}
+        {GOOGLE_ON && <li>To measure which pages and ads bring visitors and sign-ups, with Google Analytics and Google Ads (your consent, which you can withdraw).</li>}
       </ul>
 
       <h2>Who we share it with</h2>
@@ -51,8 +62,14 @@ export default function Privacy() {
         <li>Netlify: website hosting (may process requests in the USA, under the UK International Data Transfer Addendum / standard contractual clauses).</li>
         <li>Resend: sending emails (EU, Ireland).</li>
         <li>Stripe: subscription billing and, if you connect it, your clients&apos; card payments.</li>
+        {PLAUSIBLE && <li>Plausible Analytics: cookieless website statistics (EU, Germany).</li>}
+        {GA && <li>Google Analytics: website statistics, only with your consent (may process data in the USA, under the UK Extension to the EU–US Data Privacy Framework).</li>}
+        {ADS && <li>Google Ads: measuring which ads lead to sign-ups, only with your consent (as above).</li>}
       </ul>
-      <p>We don&apos;t sell personal data, and we don&apos;t use it for advertising.</p>
+      <p>
+        We don&apos;t sell personal data
+        {ADS ? ", and nothing from inside your account or your clients' pages is used for advertising." : ", and we don't use it for advertising."}
+      </p>
 
       <h2>How long we keep it</h2>
       <p>

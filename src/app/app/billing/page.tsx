@@ -1,3 +1,4 @@
+import { TrackOnLoad } from "@/components/Analytics";
 import { AccountTabs } from "@/components/AccountTabs";
 import { PlanPoints } from "@/components/PlanPoints";
 import { ConfirmSubmit, Submit } from "@/components/ui";
@@ -59,6 +60,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
           {plan === "free" ? "You're on Free now. Everything you've added is still here." : "Cancelled. You keep your plan until the end of the period you've paid for, then move to Free. Everything you've added stays."}
         </p>
       )}
+      <TrackOnLoad event="upgrade" param="done" />
       {sp.done && <p className="rounded-md bg-good-soft px-4 py-2.5 text-sm text-good">Thank you! Your plan updates in a moment.</p>}
       {sp.error && <p className="rounded-md bg-bad-soft px-4 py-2.5 text-sm text-bad">Upgrading isn&apos;t available just yet.</p>}
 

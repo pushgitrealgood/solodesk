@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ToolPage } from "@/components/ToolPage";
+
+export const metadata: Metadata = {
+  title: "Free tools for UK sole traders",
+  description: "Free calculators for UK sole traders and freelancers: late payment interest on overdue invoices, and how much tax to put aside.",
+  alternates: { canonical: "/tools" },
+};
+
+export const TOOLS = [
+  { href: "/tools/late-payment-interest-calculator", title: "Late payment interest calculator", text: "The statutory interest and compensation you can add to an overdue business invoice." },
+  { href: "/tools/self-employed-tax-calculator", title: "Self-employed tax calculator", text: "Income tax, National Insurance and student loan on your profit, and how much to put aside each month." },
+];
+
+export default function Tools() {
+  return (
+    <ToolPage
+      title="Free tools for sole traders"
+      intro={<p>Quick calculators for the money side of working for yourself. Free, nothing to sign up for.</p>}
+      cta={{ heading: "Clients, invoices and tax in one place", text: "DeskPop gives each client a page, sends quotes they accept online, chases late invoices and keeps your tax figures up to date." }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {TOOLS.map((t) => (
+          <Link key={t.href} href={t.href} className="block rounded-md border border-line p-4 hover:bg-paper">
+            <p className="font-semibold text-brand">{t.title}</p>
+            <p className="mt-1 text-sm text-muted">{t.text}</p>
+          </Link>
+        ))}
+      </div>
+    </ToolPage>
+  );
+}
