@@ -85,7 +85,7 @@ for (const [connect, events, name] of [
     continue;
   }
   // the same endpoint with an older list of events: update it (keeps its signing secret) rather than adding a second one
-  const older = hooks.find((h) => Boolean(h.application) === false && (connect ? h.enabled_events.includes("account.updated") : h.enabled_events.includes("customer.subscription.updated")));
+  const older = hooks.find((h) => Boolean(h.application) === connect && (connect ? h.enabled_events.includes("account.updated") : h.enabled_events.includes("customer.subscription.updated")));
   if (older) {
     await api(`webhook_endpoints/${older.id}`, Object.fromEntries(events.map((e, i) => [`enabled_events[${i}]`, e])));
     console.log(`✓ ${name}: endpoint updated with ${events.join(", ")}`);
