@@ -205,8 +205,8 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
           meta={quotes?.length ? `${quotes.filter((q) => q.status === "sent").length || "none"} awaiting reply · ${quotes.filter((q) => q.status === "draft").length || "no"} drafts` : undefined}
           actions={
             (clients ?? []).some((c) => c.status !== "past") && (
-              <form action={createQuote} className="flex gap-2">
-                <select name="client_id" className="input py-1" aria-label="Client" required defaultValue="">
+              <form action={createQuote} className="flex flex-wrap items-center gap-1.5">
+                <select name="client_id" className="input w-48" aria-label="Client" required defaultValue="">
                   <option value="" disabled>
                     Client…
                   </option>
@@ -218,7 +218,7 @@ export async function OverviewView({ sp, section }: { sp: Record<string, string 
                       </option>
                     ))}
                 </select>
-                <Submit className="btn-quiet py-1" pendingText="Creating…">
+                <Submit className="btn whitespace-nowrap" pendingText="Creating…">
                   + Quote
                 </Submit>
               </form>
