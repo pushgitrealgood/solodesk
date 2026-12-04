@@ -1132,3 +1132,17 @@ export async function removePortalDomainAction() {
   await removePortalDomain(admin, userId, data?.portal_domain ?? null);
   refresh();
 }
+
+/** The client said yes (or no) by phone, email or in person: record it as if they'd pressed the button on the link. */
+export async function markQuoteResponse(id: string, decision: "accepted" | "declined") {
+  const { supabase } = await requireUser();
+  if (!uuid(id) || (decision !== "accepted" && decision !== "declined")) return;
+  // your own quote (row-level security), still open
+  const { data: quote } = await supabase.from("quotes").select("id, client_id, status").eq("id", id).in("status", ["draft", "sent"]).maybeSingle();
+  if (!quote) return;
+  const { data: client } = await supabase.from("clients").select("name, contact_name").eq("id", quote.client_id).maybeSingle();
+  if (quote.status === "draft") check(await supabase.from("quotes").update({ status: "sent", on_client_page: false }).eq("id", id).eq("status", "draft"));
+  const { respondToQuote } = await import("@/lib/quotes");
+  await respondToQuote(quote.id, quote.client_id, decision, `${client?.contact_name || client?.name || "The client"} (marked by you)`);
+  refresh();
+}

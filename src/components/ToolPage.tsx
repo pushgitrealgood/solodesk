@@ -4,7 +4,8 @@ import { LegalFooter } from "./Legal";
 import { Logo } from "./Logo";
 
 /** The public free tools: a calculator up top, the explanation underneath, and a nudge to DeskPop. */
-export function ToolPage({ title, intro, children, cta, jsonLd }: { title: string; intro: ReactNode; children: ReactNode; cta: { heading: string; text: string }; jsonLd?: object | object[] }) {
+/** `narrow`: the sign-up box keeps to reading width (guides, where the article above it does too). */
+export function ToolPage({ title, intro, children, cta, jsonLd, narrow = false }: { title: string; intro: ReactNode; children: ReactNode; cta: { heading: string; text: string }; jsonLd?: object | object[]; narrow?: boolean }) {
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4">
@@ -28,7 +29,7 @@ export function ToolPage({ title, intro, children, cta, jsonLd }: { title: strin
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{title}</h1>
         <div className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">{intro}</div>
         <div className="mt-6">{children}</div>
-        <aside className="mt-10 max-w-3xl rounded-md border border-line bg-paper p-5">
+        <aside className={`mt-10 rounded-md ${narrow ? "max-w-3xl " : ""} border border-line bg-paper p-5`}>
           <p className="text-lg font-semibold">{cta.heading}</p>
           <p className="mt-1 text-sm text-muted">{cta.text}</p>
           <Link href="/login" className="btn mt-3 inline-flex">

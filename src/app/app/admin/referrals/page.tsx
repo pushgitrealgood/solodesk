@@ -64,12 +64,12 @@ export default async function ReferralsAdmin() {
                       </td>
                       <td className="py-2 pr-3 text-right">{signups.get(a.code) ?? 0}</td>
                       <td className="py-2 pr-3 text-right">
-                        {money(due)}
-                        {clawback > 0 && <span className="block text-xs text-muted">after {money(clawback)} refunded</span>}
+                        {money(Math.max(0, due))}
+                        {clawback > 0 && <span className="block text-xs text-muted">{due >= 0 ? `after ${money(clawback)} refunded` : `${money(-due)} refunded, to come off the next payout`}</span>}
                       </td>
                       <td className="py-2 pr-3 text-right">{money(sum(a.id, "paid"))}</td>
                       <td className="py-2 text-right whitespace-nowrap">
-                        {(pending > 0 || clawback > 0) && (
+                        {due > 0 && (
                           <ActionButton action={markPaid.bind(null, a.id)} className="btn-quiet px-2 py-1" confirmText={`Mark ${money(due)} as paid to ${a.name}?`}>
                             Mark paid
                           </ActionButton>

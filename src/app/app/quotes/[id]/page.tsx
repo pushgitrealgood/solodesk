@@ -6,7 +6,7 @@ import { ConfirmSubmit, PrintButton, Submit } from "@/components/ui";
 import { date } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 import type { Business, Client, Quote } from "@/lib/types";
-import { deleteQuote, markQuoteSent, saveQuote, sendToClientPage, setQuoteOnPage, setQuoteStatus } from "../../actions";
+import { deleteQuote, markQuoteResponse, markQuoteSent, saveQuote, sendToClientPage, setQuoteOnPage, setQuoteStatus } from "../../actions";
 import { sendQuoteEmail } from "../../email-actions";
 import { BackLink } from "@/components/BackLink";
 import { SendPanel } from "@/components/SendPanel";
@@ -37,6 +37,23 @@ export default async function QuotePage({ params }: PageProps<"/app/quotes/[id]"
         <span className={`pill ${TONE[quote.status]}`}>{LABEL[quote.status]}</span>
         <div className="ml-auto flex flex-wrap gap-2">
           <PrintButton />
+          {(quote.status === "draft" || quote.status === "sent") && (
+            <>
+              <form action={markQuoteResponse.bind(null, quote.id, "accepted")}>
+                <ConfirmSubmit
+                  className="btn"
+                  message={`Mark quote ${quote.number} as accepted? This starts the project${quote.deposit_percent > 0 ? ` and adds the ${quote.deposit_percent}% deposit invoice` : ""}, as if ${client?.contact_name || client?.name || "the client"} had accepted it online.`}
+                >
+                  Mark as accepted
+                </ConfirmSubmit>
+              </form>
+              <form action={markQuoteResponse.bind(null, quote.id, "declined")}>
+                <ConfirmSubmit className="btn-quiet" message={`Mark quote ${quote.number} as declined?`}>
+                  Mark as declined
+                </ConfirmSubmit>
+              </form>
+            </>
+          )}
           {(quote.status === "sent" || quote.status === "declined") && (
             <form action={setQuoteStatus}>
               <input type="hidden" name="id" value={quote.id} />

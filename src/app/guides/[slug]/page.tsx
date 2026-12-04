@@ -29,6 +29,7 @@ export default async function GuidePage({ params }: PageProps<"/guides/[slug]">)
   const url = `${SITE}/guides/${g.slug}`;
   return (
     <ToolPage
+      narrow
       title={g.title}
       intro={
         <p className="text-sm">
