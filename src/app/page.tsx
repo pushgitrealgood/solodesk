@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PlanPoints } from "@/components/PlanPoints";
 import { LegalFooter } from "@/components/Legal";
+import { GoogleStart } from "@/components/GoogleStart";
+import { googleReady } from "@/app/login/actions";
 import { Logo, LogoMark } from "@/components/Logo";
 import { Showcase } from "@/components/Showcase";
 import { PLANS, TRIAL_DAYS, type PlanId } from "@/lib/plans";
@@ -40,7 +42,8 @@ const jsonLd = {
 };
 
 /** One page: what it is, what it looks like, what it does, sign up. */
-export default function Landing() {
+export default async function Landing() {
+  const google = await googleReady();
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
@@ -55,11 +58,12 @@ export default function Landing() {
         <p className="mt-4 max-w-xl text-base text-muted">
           Keep each client on one page, invoice them, log what comes in and goes out, and see what to put aside for Self Assessment as you go.
         </p>
-        <div className="mt-6 flex items-center gap-4">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           <Link href="/login" className="btn px-5 py-2 text-base">
             Start free
           </Link>
-          <span className="text-sm text-muted">No card. Sign in with your email.</span>
+          {google && <GoogleStart className="btn-quiet px-4 py-2 text-base" />}
+          <span className="text-sm text-muted">No card. {google ? "Sign in with Google or your email." : "Sign in with your email."}</span>
         </div>
       </section>
 
@@ -104,10 +108,11 @@ export default function Landing() {
               </div>
             ))}
           </div>
-          <div className="mt-6">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link href="/login" className="btn px-5 py-2 text-base">
               Start free
             </Link>
+            {google && <GoogleStart className="btn-quiet px-4 py-2 text-base" />}
           </div>
         </div>
       </section>
