@@ -18,6 +18,8 @@ const CONSENT_KEY = "dp_consent";
 
 const PRIVATE = /^\/(p|q|i|pay|cal|auth)(\/|$)/;
 const IN_APP = /^\/app(\/|$)/;
+/** The only events sent from inside the app. */
+const APP_EVENTS = ["sign_up", "upgrade"];
 
 type Win = Window & { plausible?: ((e: string, o?: object) => void) & { q?: unknown[] }; dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void };
 
@@ -76,7 +78,12 @@ export function Analytics() {
       {PLAUSIBLE && (
         <>
           <Script id="plausible-init" strategy="afterInteractive">
-            {`window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)}`}
+            {`window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};` +
+              // page views are sent by hand (public pages only); client links send nothing; inside the app only
+              // sign-up / upgrade, recorded as plain /app (the script's own form, link and download tracking is cut there)
+              `plausible.init({autoCapturePageviews:false,transformRequest:function(r){var p=location.pathname;` +
+              `if(${PRIVATE}.test(p))return null;` +
+              `if(${IN_APP}.test(p)){if(${JSON.stringify(APP_EVENTS)}.indexOf(r.n)<0)return null;r.u=location.origin+"/app"}return r}})`}
           </Script>
           <Script src={PLAUSIBLE_SRC} data-domain={PLAUSIBLE} strategy="afterInteractive" />
         </>
