@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { notFound } from "next/navigation";
-import { ClientBadge, InvoiceBadge, ProjectBadge, QuoteBadge } from "@/components/badges";
+import { ClientBadge, ClientPageBadge, InvoiceBadge, ProjectBadge, QuoteBadge } from "@/components/badges";
 import { ClientFields } from "@/components/ClientFields";
 import { Section, SectionPage } from "@/components/Section";
 import { SortTable } from "@/components/SortTable";
@@ -126,7 +126,10 @@ export async function ClientView({ id, section }: { id: string; section: string 
                         </Link>
                       </td>
                       <td>
-                        <ProjectBadge status={p.status} />
+                        <span className="flex flex-wrap gap-1">
+                          <ProjectBadge status={p.status} />
+                          <ClientPageBadge project={p} portalOn={!!client.pin_hash} />
+                        </span>
                       </td>
                       <td className="hidden text-muted sm:table-cell">
                         {ts.length ? `${ts.filter((t) => t.done).length}/${ts.length}` : "—"}

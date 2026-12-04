@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { InvoiceBadge, ProjectBadge } from "@/components/badges";
+import { InvoiceBadge, ProjectBadge, ClientPageBadge } from "@/components/badges";
 import { SortTable } from "@/components/SortTable";
 import { InvoiceMenu } from "@/components/InvoiceMenu";
 import { PricingFields } from "@/components/PricingFields";
@@ -120,6 +120,11 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="h1">{p.name}</h1>
           <ProjectBadge status={p.status} />
+          {client && (
+            <Link href={client.pin_hash ? `/app/projects/${p.id}?tab=settings` : `/app/clients/${client.id}#c-portal`} className="hover:opacity-80">
+              <ClientPageBadge project={p} portalOn={!!client.pin_hash} why />
+            </Link>
+          )}
           <div className="ml-auto flex flex-wrap gap-2">
             <PinButton projectId={p.id} pinned={pinned.includes(p.id)} />
             <AutoSelect label="Stage" value={p.status} options={stageOptions} onSave={setProjectStatus.bind(null, p.id)} className="input w-36 py-1" />
