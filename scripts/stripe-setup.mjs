@@ -96,6 +96,12 @@ for (const [connect, events, name] of [
   console.log(`✓ Webhook (${connect ? "connected accounts" : "your account"})`);
 }
 
+// ENV_OUT=path: also write every value in full to that file (readable only by you), e.g. to set them somewhere else
+if (process.env.ENV_OUT) {
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(process.env.ENV_OUT, Object.entries(env).map(([k, v]) => `${k}=${v}`).join("\n") + "\n", { mode: 0o600 });
+}
+
 if (NETLIFY) {
   // NETLIFY_BIN: a Netlify CLI already signed in and linked to this folder (defaults to `netlify` on the PATH)
   const bin = process.env.NETLIFY_BIN ?? "netlify";
