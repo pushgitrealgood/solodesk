@@ -13,11 +13,15 @@ export const generateStaticParams = () => GUIDES.map((g) => ({ slug: g.slug }));
 export async function generateMetadata({ params }: PageProps<"/guides/[slug]">): Promise<Metadata> {
   const g = guide((await params).slug);
   if (!g) return {};
+  const title = g.seoTitle ?? g.title;
+  const description = g.metaDescription ?? g.description;
   return {
-    title: g.title,
-    description: g.description,
+    title,
+    description,
     alternates: { canonical: `/guides/${g.slug}` },
-    openGraph: { type: "article", title: g.title, description: g.description, url: `/guides/${g.slug}`, publishedTime: g.published, modifiedTime: g.updated },
+    // the guide's own card image comes from ./opengraph-image.tsx
+    openGraph: { type: "article", siteName: "DeskPop", locale: "en_GB", title, description, url: `/guides/${g.slug}`, publishedTime: g.published, modifiedTime: g.updated },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

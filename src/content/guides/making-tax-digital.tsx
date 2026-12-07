@@ -5,6 +5,9 @@ export const makingTaxDigital: Guide = {
   title: "Making Tax Digital for Income Tax: what sole traders need to know",
   description:
     "Who has to join Making Tax Digital for Income Tax and when (£50,000 from April 2026, £30,000 from April 2027, £20,000 from April 2028), what quarterly updates are, and how to get ready.",
+  seoTitle: "Making Tax Digital for sole traders: a plain guide",
+  metaDescription:
+    "Who must join Making Tax Digital for Income Tax and when (£50k from April 2026, £30k in 2027, £20k in 2028), what quarterly updates are and how to prepare.",
   published: "2026-12-03",
   updated: "2026-12-03",
   readMins: 6,

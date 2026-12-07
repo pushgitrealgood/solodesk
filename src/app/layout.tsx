@@ -5,7 +5,7 @@ import { ReferralCarry } from "@/components/ReferralCarry";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://") ? process.env.NEXT_PUBLIC_SITE_URL : "https://deskpop.co.uk";
 const DESCRIPTION =
-  "Simple CRM, invoicing and tax for UK sole traders: a page per client, quotes clients accept online, design approvals, time tracking, and your Self Assessment figures as you go.";
+  "Clients, quotes, invoices and tax in one place for UK sole traders: a page per client, quotes accepted online, design approvals and Self Assessment figures.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),

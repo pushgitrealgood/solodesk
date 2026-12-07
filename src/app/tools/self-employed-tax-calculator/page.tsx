@@ -4,8 +4,8 @@ import { RATES } from "@/lib/tax";
 import { TaxCalculator } from "./TaxCalculator";
 
 export const metadata: Metadata = {
-  title: `Self-employed tax calculator ${RATES.label}: how much to put aside`,
-  description: `Work out the income tax, Class 4 National Insurance and student loan on your sole trader profit for ${RATES.label}, how much to put aside each month, and your payments on account.`,
+  title: `Self-employed tax calculator ${RATES.label}`,
+  description: `Free calculator: income tax, Class 4 National Insurance and student loan on your sole trader profit for ${RATES.label}, and how much to put aside each month.`,
   alternates: { canonical: "/tools/self-employed-tax-calculator" },
 };
 

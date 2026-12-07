@@ -10,9 +10,21 @@ export const metadata: Metadata = {
   alternates: { canonical: "/guides" },
 };
 
+const SITE = process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://") ? process.env.NEXT_PUBLIC_SITE_URL : "https://deskpop.co.uk";
+
+/** Structured data: the guides as a list (helps search engines see the collection). */
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "Guides for UK sole traders and freelancers",
+  url: `${SITE}/guides`,
+  mainEntity: { "@type": "ItemList", itemListElement: GUIDES.map((g, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/guides/${g.slug}`, name: g.title })) },
+};
+
 export default function Guides() {
   return (
     <ToolPage
+      jsonLd={jsonLd}
       title="Guides for sole traders"
       intro={<p>Plain-English guides to the business side of working for yourself in the UK: getting paid, quotes, clients and tax.</p>}
       cta={{ heading: "Clients, invoices and tax in one place", text: "DeskPop gives each client a page, sends quotes they accept online, chases late invoices and keeps your tax figures up to date." }}

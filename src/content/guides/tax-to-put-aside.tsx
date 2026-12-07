@@ -8,6 +8,7 @@ export const taxToPutAside: Guide = {
   slug: "how-much-tax-to-put-aside-sole-trader",
   title: "How much tax should a sole trader put aside?",
   description: `A simple way to work out how much of every payment to save for income tax and National Insurance as a sole trader in ${RATES.label}, with examples, payment dates and payments on account.`,
+  metaDescription: `How much of each payment a UK sole trader should save for income tax and National Insurance in ${RATES.label}, with examples and payment dates.`,
   published: "2026-12-03",
   updated: "2026-12-03",
   readMins: 5,

@@ -6,6 +6,8 @@ export const latePaymentInterest: Guide = {
   title: "How to charge interest on a late invoice (UK)",
   description:
     "Your rights under the Late Payment of Commercial Debts Act: the statutory interest rate, the £40, £70 or £100 compensation, how to work it out and how to ask for it without falling out with a client.",
+  metaDescription:
+    "Claim statutory interest (8% plus the reference rate) and £40 to £100 compensation on a late UK invoice: how to work it out and ask without falling out.",
   published: "2026-12-03",
   updated: "2026-12-03",
   readMins: 5,

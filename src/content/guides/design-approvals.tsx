@@ -5,6 +5,9 @@ export const designApprovals: Guide = {
   title: "A client approval process for designers (without the email chains)",
   description:
     "How to get clear sign-off from clients on designs and websites: rounds of changes, one place for feedback, version numbers, written approval and what to do when feedback goes quiet.",
+  seoTitle: "A client approval process for designers",
+  metaDescription:
+    "Get clear sign-off on designs and websites: rounds of changes, one place for feedback, version numbers, written approval and chasing quiet clients.",
   published: "2026-12-03",
   updated: "2026-12-03",
   readMins: 5,

@@ -6,7 +6,7 @@ import { LateFeeCalculator } from "./LateFeeCalculator";
 export const metadata: Metadata = {
   title: "Late payment interest calculator (UK)",
   description:
-    "Work out the statutory interest and compensation you can add to a late invoice under the Late Payment of Commercial Debts Act: 8% plus the Bank of England reference rate, and £40, £70 or £100 per invoice.",
+    "Free UK calculator: the statutory interest (8% plus the Bank of England reference rate) and £40, £70 or £100 compensation you can add to a late invoice.",
   alternates: { canonical: "/tools/late-payment-interest-calculator" },
 };
 

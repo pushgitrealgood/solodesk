@@ -5,6 +5,8 @@ export const writeAQuote: Guide = {
   title: "How to write a quote clients say yes to",
   description:
     "What to put in a quote as a freelancer or sole trader: scope, what's not included, price, deposit, timings and how long it's valid, plus quote vs estimate and how to follow up.",
+  metaDescription:
+    "What to put in a freelance quote: scope, what's not included, price, deposit, timings and how long it's valid, plus quote vs estimate and following up.",
   published: "2026-12-03",
   updated: "2026-12-03",
   readMins: 5,
