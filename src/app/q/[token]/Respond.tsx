@@ -16,10 +16,16 @@ export function Respond({ token, defaultName, needsPin, business, initial }: { t
     setDecision(d);
     history.replaceState(null, "", d ? `?respond=${d}` : location.pathname);
   };
+  // React clears a form after every submit, so the fields are kept in state: a dropped connection keeps what was typed
+  // (name and PIN) for "try again"; only a PIN the server rejected is cleared
+  const [name, setName] = useState(defaultName);
+  const [pin, setPin] = useState("");
   // a dropped connection keeps the form and says so, instead of replacing the page
   const [state, action, pending] = useActionState<RespondState, FormData>(async (prev, fd) => {
     try {
-      return await respondByLink(token, prev, fd);
+      const result = await respondByLink(token, prev, fd);
+      if (result?.error && /PIN/i.test(result.error)) setPin("");
+      return result;
     } catch {
       return { error: navigator.onLine ? "That didn't go through. Please try again." : "You're offline. Check your connection and try again." };
     }
@@ -31,7 +37,7 @@ export function Respond({ token, defaultName, needsPin, business, initial }: { t
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-48 flex-1">
           <span className="label">Your name</span>
-          <input name="name" className="input" defaultValue={defaultName} autoComplete="name" />
+          <input name="name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
         </label>
         {!decision && (
           <>
@@ -52,7 +58,17 @@ export function Respond({ token, defaultName, needsPin, business, initial }: { t
             {needsPin && (
               <label>
                 <span className="label">Your client page PIN</span>
-                <input name="pin" inputMode="numeric" autoComplete="off" pattern="\d{4,8}" required autoFocus className="input w-32 tracking-widest" />
+                <input
+                  name="pin"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  pattern="\d{4,8}"
+                  required
+                  autoFocus
+                  className="input w-32 tracking-widest"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                />
               </label>
             )}
             <button className={accepting ? "btn" : "btn-quiet"} disabled={pending}>
