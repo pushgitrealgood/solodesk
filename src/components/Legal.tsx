@@ -34,35 +34,43 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
 }
 
 export function LegalFooter() {
+  const main: [string, string][] = [
+    ["/tools", "Free tools"],
+    ["/guides", "Guides"],
+    ["/compare", "Compare"],
+    ["/affiliates", "Affiliates"],
+    [`mailto:${OPERATOR.email}`, "Contact"],
+  ];
+  const legal: [string, string][] = [
+    ["/terms", "Terms"],
+    ["/privacy", "Privacy"],
+    ["/cookies", "Cookies"],
+  ];
   return (
-    <footer className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-5 text-xs text-muted">
-      <span>© {new Date().getFullYear()} DeskPop · For sole traders in the UK. Tax figures are estimates to help you plan, not tax advice.</span>
-      <nav className="flex flex-wrap gap-4">
-        <Link href="/tools" className="hover:text-ink">
-          Free tools
-        </Link>
-        <Link href="/guides" className="hover:text-ink">
-          Guides
-        </Link>
-        <Link href="/compare" className="hover:text-ink">
-          Compare
-        </Link>
-        <Link href="/affiliates" className="hover:text-ink">
-          Affiliates
-        </Link>
-        <Link href="/terms" className="hover:text-ink">
-          Terms
-        </Link>
-        <Link href="/privacy" className="hover:text-ink">
-          Privacy
-        </Link>
-        <Link href="/cookies" className="hover:text-ink">
-          Cookies
-        </Link>
-        <a href={`mailto:${OPERATOR.email}`} className="hover:text-ink">
-          Contact
-        </a>
+    <footer className="mx-auto max-w-5xl border-t border-line px-4 py-6">
+      <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium text-ink">
+        {main.map(([href, label]) =>
+          href.startsWith("mailto:") ? (
+            <a key={href} href={href} className="hover:text-brand">
+              {label}
+            </a>
+          ) : (
+            <Link key={href} href={href} className="hover:text-brand">
+              {label}
+            </Link>
+          ),
+        )}
       </nav>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+        <span>© {new Date().getFullYear()} DeskPop · For sole traders in the UK. Tax figures are estimates to help you plan, not tax advice.</span>
+        <nav aria-label="Legal" className="flex flex-wrap gap-4">
+          {legal.map(([href, label]) => (
+            <Link key={href} href={href} className="hover:text-ink">
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
     </footer>
   );
 }
