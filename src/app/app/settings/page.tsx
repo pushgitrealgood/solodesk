@@ -203,6 +203,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     </section>
 
     <section className="card space-y-3">
+      <h2 className="h2">Emails from DeskPop</h2>
+      <Switch name="tips_email" on={b?.tips_email !== false} label="Getting-started tips">
+        <p className="text-xs text-muted">A few short emails while you&apos;re setting up, and one when you first get paid. Emails about your account and your bill always come.</p>
+      </Switch>
+    </section>
+
+    <section className="card space-y-3">
       <h2 className="h2">Card payments</h2>
       {!stripeReady() ? (
         <p className="text-sm text-muted">Not available yet.</p>

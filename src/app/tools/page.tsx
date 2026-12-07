@@ -11,6 +11,8 @@ export const metadata: Metadata = {
 export const TOOLS = [
   { href: "/tools/late-payment-interest-calculator", title: "Late payment interest calculator", text: "The statutory interest and compensation you can add to an overdue business invoice." },
   { href: "/tools/self-employed-tax-calculator", title: "Self-employed tax calculator", text: "Income tax, National Insurance and student loan on your profit, and how much to put aside each month." },
+  { href: "/tools/day-rate-calculator", title: "Freelance day rate calculator", text: "The day rate you need to take home the pay you want, after tax, costs and time off." },
+  { href: "/tools/invoice-generator", title: "Free invoice generator", text: "Make a proper UK invoice in your browser and save it as a PDF. No sign-up." },
 ];
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://") ? process.env.NEXT_PUBLIC_SITE_URL : "https://deskpop.co.uk";

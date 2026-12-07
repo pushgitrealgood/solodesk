@@ -4,7 +4,7 @@ import { useActionState, useOptimistic, useTransition, type ReactNode } from "re
 import { setChaserDays, setEmailSwitch } from "@/app/app/actions";
 
 /** An on/off switch that saves as soon as it's flipped. */
-export function Switch({ name, on, disabled, label, children }: { name: "email_on" | "email_chasers"; on: boolean; disabled?: boolean; label: string; children?: ReactNode }) {
+export function Switch({ name, on, disabled, label, children }: { name: "email_on" | "email_chasers" | "tips_email"; on: boolean; disabled?: boolean; label: string; children?: ReactNode }) {
   const [pending, start] = useTransition();
   const [value, setValue] = useOptimistic(on);
   const flip = () =>

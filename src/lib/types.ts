@@ -16,6 +16,8 @@ export interface Business {
   calendar_token: string;
   email_chasers: boolean;
   email_on: boolean;
+  /** Getting-started tips from DeskPop itself (onboarding emails). */
+  tips_email: boolean;
   mtd_on: boolean;
   mtd_calendar: boolean;
   chaser_days: number[];

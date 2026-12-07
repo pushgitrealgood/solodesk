@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { sendLifecycle } from "@/lib/lifecycle";
 import { attachReferral } from "@/lib/referrals";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 /** The sign-in email's link, and Google sign-in, land here with a one-time code: swap it for a session. */
 export async function GET(request: NextRequest) {
@@ -20,6 +21,8 @@ export async function GET(request: NextRequest) {
         // a new account from an invite or partner link
         const via = request.nextUrl.searchParams.get("via") || (u.user_metadata?.via as string | undefined);
         if (via) await attachReferral(u.id, u.email, via).catch(() => {});
+        // the welcome email (once; a failure never blocks signing in)
+        await sendLifecycle(createAdminClient(), u, "welcome").catch(() => {});
       }
       return NextResponse.redirect(url);
     }

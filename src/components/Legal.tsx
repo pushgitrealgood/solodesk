@@ -44,6 +44,9 @@ export function LegalFooter() {
         <Link href="/guides" className="hover:text-ink">
           Guides
         </Link>
+        <Link href="/compare" className="hover:text-ink">
+          Compare
+        </Link>
         <Link href="/affiliates" className="hover:text-ink">
           Affiliates
         </Link>

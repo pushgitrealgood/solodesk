@@ -997,8 +997,8 @@ export async function newCalendarLink() {
 }
 
 /** Account → Connections: switches that save as soon as they're flipped (emailing clients, overdue reminders). */
-export async function setEmailSwitch(name: "email_on" | "email_chasers", on: boolean) {
-  if (name !== "email_on" && name !== "email_chasers") throw new Error("Unknown setting");
+export async function setEmailSwitch(name: "email_on" | "email_chasers" | "tips_email", on: boolean) {
+  if (name !== "email_on" && name !== "email_chasers" && name !== "tips_email") throw new Error("Unknown setting");
   const { supabase, userId } = await requireUser();
   check(await supabase.from("businesses").upsert({ owner_id: userId, [name]: on }, { onConflict: "owner_id" }));
   refresh();
