@@ -8,9 +8,9 @@ export function LogoMark({ className = "size-6" }: { className?: string }) {
       <circle cx="27" cy="38" r="11" fill="none" stroke="#fff" strokeWidth="7" />
       <rect x="34.5" y="14" width="7" height="35" rx="3.5" fill="#fff" />
       <g stroke="#fff" strokeWidth="3.2" strokeLinecap="round">
-        <path d="M47.5 15.5 L51.5 11.5" />
-        <path d="M49.5 21 H55" />
-        <path d="M43.5 10.5 V5.5" />
+        <path d="M43 12 V7" />
+        <path d="M49.71 14.29 L53.24 10.76" />
+        <path d="M52 21 H57" />
       </g>
     </svg>
   );
