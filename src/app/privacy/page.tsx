@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage, OPERATOR } from "@/components/Legal";
-import { GA, ADS, GOOGLE_ON, PLAUSIBLE } from "@/lib/analytics";
+import { GA, ADS, CONSENT_NAMES, CONSENT_ON, PLAUSIBLE, UET } from "@/lib/analytics";
 
 export const metadata: Metadata = { title: "Privacy policy", description: "How DeskPop collects, uses and protects personal data.", alternates: { canonical: "/privacy" } };
 
@@ -36,11 +36,11 @@ export default function Privacy() {
         <li>If you signed up from an invite or partner link: the code in that link, so we can give the reward. The person or partner who invited you sees only how many sign-ups and payments their link brought, never your details.</li>
         <li>Technical data: sign-in sessions, and basic logs our hosting providers keep for security and reliability.</li>
         <li>When your clients use their client page or a private link: their name if they type it, their approvals, comments and quote responses, and when they open an invoice or quote.</li>
-        {(PLAUSIBLE || GOOGLE_ON) && (
+        {(PLAUSIBLE || CONSENT_ON) && (
           <li>
             Visits to our public website (the home page, free tools and legal pages): which pages are visited, where visitors came from, and whether they sign up or
             upgrade.{PLAUSIBLE && " Plausible counts these without cookies or personal data."}
-            {GOOGLE_ON && " Google Analytics and Google Ads only do so if you accept cookies."} Nothing from inside your account, your client pages or private links
+            {CONSENT_ON && ` ${CONSENT_NAMES} only do so if you accept cookies.`} Nothing from inside your account, your client pages or private links
             is included.
           </li>
         )}
@@ -53,7 +53,7 @@ export default function Privacy() {
         <li>To keep DeskPop secure, prevent abuse and fix problems (legitimate interests).</li>
         <li>To send you service emails, such as sign-in links and billing notices (contract). We don&apos;t send marketing without your consent.</li>
         {PLAUSIBLE && <li>To count website visits and see which pages help people, with Plausible (legitimate interests; no cookies, no personal data).</li>}
-        {GOOGLE_ON && <li>To measure which pages and ads bring visitors and sign-ups, with Google Analytics and Google Ads (your consent, which you can withdraw).</li>}
+        {CONSENT_ON && <li>To measure which pages and ads bring visitors and sign-ups, with {CONSENT_NAMES} (your consent, which you can withdraw).</li>}
       </ul>
 
       <h2>Who we share it with</h2>
@@ -66,6 +66,7 @@ export default function Privacy() {
         {PLAUSIBLE && <li>Plausible Analytics: cookieless website statistics (EU, Germany).</li>}
         {GA && <li>Google Analytics: website statistics, only with your consent (may process data in the USA, under the UK Extension to the EU–US Data Privacy Framework).</li>}
         {ADS && <li>Google Ads: measuring which ads lead to sign-ups, only with your consent (as above).</li>}
+        {UET && <li>Microsoft Advertising: measuring which ads lead to sign-ups, only with your consent (may process data in the USA, under the UK Extension to the EU–US Data Privacy Framework).</li>}
       </ul>
       <p>
         We don&apos;t sell personal data

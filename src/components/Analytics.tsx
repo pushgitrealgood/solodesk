@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import Script from "next/script";
 import { useEffect, useSyncExternalStore } from "react";
-import { ADS, ADS_LABELS, GA, GOOGLE_ON, PLAUSIBLE, PLAUSIBLE_SRC } from "@/lib/analytics";
+import { ADS, ADS_LABELS, CONSENT_NAMES, CONSENT_ON, GA, GOOGLE_ON, PLAUSIBLE, PLAUSIBLE_SRC, UET } from "@/lib/analytics";
 
 /**
  * Site analytics, off until configured:
@@ -11,6 +11,8 @@ import { ADS, ADS_LABELS, GA, GOOGLE_ON, PLAUSIBLE, PLAUSIBLE_SRC } from "@/lib/
  *  - Google Analytics 4 (NEXT_PUBLIC_GA_ID) and/or Google Ads (NEXT_PUBLIC_GOOGLE_ADS_ID, with conversion labels
  *    NEXT_PUBLIC_ADS_LABEL_SIGNUP / NEXT_PUBLIC_ADS_LABEL_UPGRADE): these set cookies, so nothing loads until the visitor
  *    accepts in the banner.
+ *  - Microsoft Advertising UET (NEXT_PUBLIC_MS_UET_ID): sets cookies too, so also only after consent. Page views are sent by
+ *    hand (public pages only) and sign_up / upgrade as events, for conversion goals on those event actions.
  * Client pages, quote / invoice / pay links and the calendar feed are never tracked: their addresses hold private tokens.
  * Inside the app only events are sent (sign-up, upgrade), never page addresses.
  */
@@ -21,7 +23,7 @@ const IN_APP = /^\/app(\/|$)/;
 /** The only events sent from inside the app. */
 const APP_EVENTS = ["sign_up", "upgrade"];
 
-type Win = Window & { plausible?: ((e: string, o?: object) => void) & { q?: unknown[] }; dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void };
+type Win = Window & { plausible?: ((e: string, o?: object) => void) & { q?: unknown[] }; dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void; uetq?: unknown[] };
 
 const consented = () => typeof localStorage !== "undefined" && localStorage.getItem(CONSENT_KEY) === "yes";
 
@@ -35,12 +37,14 @@ export function track(event: string, props?: Record<string, string | number>) {
     const label = ADS_LABELS[event];
     if (ADS && label) w.gtag("event", "conversion", { send_to: `${ADS}/${label}` });
   }
+  if (UET && consented()) (w.uetq = w.uetq || []).push("event", event, props ?? {});
 }
 
 function pageview(path: string) {
   const w = window as Win;
   if (PLAUSIBLE) w.plausible?.("pageview", { u: location.origin + path });
   if (GA && consented() && w.gtag) w.gtag("event", "page_view", { page_location: location.origin + path, page_title: document.title });
+  if (UET && consented()) (w.uetq = w.uetq || []).push("event", "page_view", { page_path: path });
 }
 
 // the visitor's cookie choice, read from localStorage ("server" while rendering on the server, so no banner flashes)
@@ -98,10 +102,21 @@ export function Analytics() {
           </Script>
         </>
       )}
-      {GOOGLE_ON && google === "unset" && (
+      {UET && google === "yes" && (
+        <Script id="uet-init" strategy="afterInteractive">
+          {`(function(w,d,t,r,u){var f,n,i;w[u]=w[u]||[],f=function(){var o={ti:${JSON.stringify(UET)},enableAutoSpaTracking:false,disableAutoPageView:true};` +
+            `o.q=w[u],w[u]=new UET(o)},n=d.createElement(t),n.src=r,n.async=1,n.onload=n.onreadystatechange=function(){var s=this.readyState;` +
+            `s&&s!=="loaded"&&s!=="complete"||(f(),n.onload=n.onreadystatechange=null)},i=d.getElementsByTagName(t)[0],i.parentNode.insertBefore(n,i)})` +
+            `(window,document,"script","https://bat.bing.net/bat.js?ti=${encodeURIComponent(UET)}","uetq");` +
+            // consent mode as Microsoft sets it out: default denied, then granted. The tag only loads after "Accept"
+            `window.uetq=window.uetq||[];window.uetq.push("consent","default",{ad_storage:"denied"});` +
+            `window.uetq.push("consent","update",{ad_storage:"granted"});`}
+        </Script>
+      )}
+      {CONSENT_ON && google === "unset" && (
         <div role="dialog" aria-label="Cookies" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-md border border-line bg-white p-4 text-sm shadow-lg">
           <p>
-            Can we use cookies to see how people find DeskPop (Google Analytics and Google Ads)? Nothing is shared from inside your account.{" "}
+            Can we use cookies to see how people find DeskPop ({CONSENT_NAMES})? Nothing is shared from inside your account.{" "}
             <a href="/cookies" className="link">
               Cookies
             </a>

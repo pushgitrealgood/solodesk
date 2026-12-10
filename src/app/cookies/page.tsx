@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { GOOGLE_ON } from "@/lib/analytics";
+import { CONSENT_NAMES, CONSENT_ON, GOOGLE_ON, UET } from "@/lib/analytics";
 import { LegalPage, OPERATOR } from "@/components/Legal";
 
 export const metadata: Metadata = { title: "Cookies", description: "The cookies DeskPop uses.", alternates: { canonical: "/cookies" } };
@@ -7,10 +7,10 @@ export const metadata: Metadata = { title: "Cookies", description: "The cookies 
 export default function Cookies() {
   return (
     <LegalPage title="Cookies">
-      {GOOGLE_ON ? (
+      {CONSENT_ON ? (
         <p>
-          DeskPop uses cookies that are needed for it to work, and, only if you accept them in the banner, Google Analytics and Google Ads cookies to see how
-          people find the website. Nothing from inside your account or your clients&apos; pages is sent to Google.
+          DeskPop uses cookies that are needed for it to work, and, only if you accept them in the banner, {CONSENT_NAMES} cookies to see how people find the
+          website. Nothing from inside your account or your clients&apos; pages is sent to them.
         </p>
       ) : (
         <p>DeskPop only uses cookies that are strictly necessary for it to work, so we don&apos;t ask for consent and there are no tracking or advertising cookies.</p>
@@ -42,10 +42,17 @@ export default function Cookies() {
                 <td>Up to 2 years</td>
               </tr>
             )}
+            {UET && (
+              <tr>
+                <td className="font-mono text-xs">_uetsid, _uetvid, MUID</td>
+                <td>Microsoft Advertising: which ads bring visitors, and whether they sign up. Only after you accept.</td>
+                <td>Up to 13 months</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
-      {GOOGLE_ON && (
+      {CONSENT_ON && (
         <p>
           To change your choice, clear this site&apos;s data in your browser and the banner will ask again.
         </p>
