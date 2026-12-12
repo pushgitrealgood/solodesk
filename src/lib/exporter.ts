@@ -14,14 +14,15 @@ const cell = (v: unknown) => {
 };
 export const csv = (rows: unknown[][]) => rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 
-/** The period an export covers: a tax year (sole trader) or the company's financial year (limited). */
+/** The period an export covers: a tax year (sole trader) or the company's financial year (limited).
+ *  label is for file names (tax-year-2026-27), title for people (Tax year 2026/27). */
 export function exportPeriod(business: Pick<Business, "business_type" | "year_end_month"> | null, startYear: number) {
   if (business?.business_type === "limited") {
     const cy = companyYear(business.year_end_month ?? 3, `${startYear + 1}-${String(business.year_end_month ?? 3).padStart(2, "0")}-01`);
-    return { from: cy.from, to: cy.to, label: cy.label.replace("year to ", "year-to-").replace(/ /g, "-") };
+    return { from: cy.from, to: cy.to, label: cy.label.replace("year to ", "year-to-").replace(/ /g, "-"), title: cy.label.charAt(0).toUpperCase() + cy.label.slice(1) };
   }
   const y = taxYear(startYear);
-  return { from: y.from, to: y.to, label: `tax-year-${y.label.replace("/", "-")}` };
+  return { from: y.from, to: y.to, label: `tax-year-${y.label.replace("/", "-")}`, title: `Tax year ${y.label}` };
 }
 
 export async function buildExport(db: Db, userId: string, startYear: number) {
