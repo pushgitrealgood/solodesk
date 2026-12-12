@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { PLANS, type PlanId } from "@/lib/plans";
 import { cleanCode } from "@/lib/referral-code";
 import { stripe } from "@/lib/stripe";
@@ -54,6 +54,11 @@ export async function attachReferral(userId: string, email: string | undefined, 
   await db.from("businesses").upsert({ owner_id: userId, referred_by: ref.code, referred_at: new Date().toISOString() }, { onConflict: "owner_id" });
 }
 
+// 8 characters with no look-alikes (0/o, 1/l/i): about 850 billion combinations, so codes can't be guessed by trying
+// them. Codes made before 12 Dec 2026 have 4 hex characters and keep working.
+const CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
+const randomPart = () => Array.from({ length: 8 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
+
 /** Your invite code, made the first time you open the Invite page. */
 export async function inviteCode(userId: string, hint: string): Promise<string> {
   const db = createAdminClient();
@@ -67,7 +72,7 @@ export async function inviteCode(userId: string, hint: string): Promise<string> 
       .replace(/^-+|-+$/g, "")
       .slice(0, 20) || "friend";
   for (let i = 0; i < 5; i++) {
-    const code = `${base.length >= 3 ? base : `${base}-dp`}-${randomBytes(2).toString("hex")}`;
+    const code = `${base.length >= 3 ? base : `${base}-dp`}-${randomPart()}`;
     const { error } = await db.from("referrers").insert({ code, kind: "customer", owner_id: userId });
     if (!error) return code;
     const { data: again } = await db.from("referrers").select("code").eq("owner_id", userId).eq("kind", "customer").maybeSingle();
