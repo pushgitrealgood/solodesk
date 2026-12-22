@@ -136,7 +136,12 @@ export async function runLifecycle(db: SupabaseClient) {
   const now = Date.now();
   const { data: list, error } = await db.auth.admin.listUsers({ perPage: 1000 });
   if (error) throw error;
-  const users = list.users.filter((u) => !skip(u.email, u.id) && u.email_confirmed_at);
+  // the finance apps share sign-in: skip accounts that have only used another app (no "deskpop" row but some other app's)
+  const { data: apps } = await db.from("suite_app_users").select("user_id, app");
+  const otherOnly = new Set<string>();
+  const deskpop = new Set((apps ?? []).filter((a) => a.app === "deskpop").map((a) => a.user_id as string));
+  for (const a of apps ?? []) if (!deskpop.has(a.user_id as string)) otherOnly.add(a.user_id as string);
+  const users = list.users.filter((u) => !skip(u.email, u.id) && u.email_confirmed_at && !otherOnly.has(u.id));
   const { data: done } = await db.from("lifecycle_emails").select("owner_id, kind");
   const sent = new Set((done ?? []).map((r) => `${r.owner_id}:${r.kind}`));
   const count = async (table: "clients" | "quotes" | "invoices", owner: string, status?: string) => {

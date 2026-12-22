@@ -16,7 +16,9 @@ export const metadata = { robots: { index: false, follow: false } };
 
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const { supabase, userId } = await requireUser();
-  const [{ data: business }, { data: running }] = await Promise.all([
+  const [, { data: business }, { data: running }] = await Promise.all([
+    // this account uses DeskPop (the finance apps share sign-in; DeskPop's emails only go to DeskPop users)
+    supabase.from("suite_app_users").upsert({ user_id: userId, app: "deskpop" }, { onConflict: "user_id,app", ignoreDuplicates: true }).then(() => ({ data: null })),
     supabase.from("businesses").select("name, prefs, logo_url").eq("owner_id", userId).maybeSingle<Pick<Business, "name" | "prefs" | "logo_url">>(),
     supabase.from("time_entries").select("project_id, minutes, running_since, projects(name, client_id)").not("running_since", "is", null).limit(1).maybeSingle(),
   ]);
