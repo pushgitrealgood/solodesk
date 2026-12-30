@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cleanCode } from "@/lib/referral-code";
 import { siteUrl } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { captchaMessage } from "@/lib/captcha";
 
 export interface LoginState {
   sent?: string;
@@ -20,9 +21,9 @@ export async function sendLink(_prev: LoginState | null, fd: FormData): Promise<
   const via = cleanCode(fd.get("via"));
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: `${await siteUrl()}/auth/callback${via ? `?via=${via}` : ""}`, shouldCreateUser: true, ...(via ? { data: { via } } : {}) },
+    options: { emailRedirectTo: `${await siteUrl()}/auth/callback${via ? `?via=${via}` : ""}`, shouldCreateUser: true, captchaToken: String(fd.get("captchaToken") ?? "") || undefined, ...(via ? { data: { via } } : {}) },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: captchaMessage(error.message) };
   return { sent: email };
 }
 

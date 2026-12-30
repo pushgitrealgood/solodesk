@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { sendLink, signInWithGoogle, type LoginState } from "./actions";
 import { Submit } from "@/components/ui";
 import { GoogleMark } from "@/components/GoogleStart";
+import { Turnstile } from "@/components/Turnstile";
 
 export function LoginForm({ linkError, googleError, google, via, invitedBy }: { linkError: boolean; googleError?: boolean; google?: boolean; via?: string; invitedBy?: string }) {
   const [state, action] = useActionState<LoginState | null, FormData>(sendLink, null);
+  const [captcha, setCaptcha] = useState("");
   if (state?.sent) {
     return (
       <div className="space-y-2 text-center">
@@ -44,6 +46,8 @@ export function LoginForm({ linkError, googleError, google, via, invitedBy }: { 
         </label>
         <input id="email" name="email" type="email" autoComplete="email" required className="input" placeholder="you@example.com" />
       </div>
+      <input type="hidden" name="captchaToken" value={captcha} />
+      <Turnstile onToken={setCaptcha} resetKey={state} />
       {(state?.error || linkError) && <p className="text-sm text-bad">{state?.error ?? "That link has expired or was already used. Send a new one."}</p>}
       <Submit className="btn w-full" pendingText="Sending…">
         Email me a sign-in link
