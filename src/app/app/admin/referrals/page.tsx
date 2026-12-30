@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/ui";
 import { money } from "@/lib/format";
@@ -29,7 +30,12 @@ export default async function ReferralsAdmin() {
 
   return (
     <div className="max-w-5xl space-y-6">
-      <h1 className="h1">Referrals</h1>
+      <div className="flex items-baseline justify-between gap-4">
+        <h1 className="h1">Referrals</h1>
+        <Link href="/app/admin/stats" className="text-sm text-muted hover:underline">
+          Stats
+        </Link>
+      </div>
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Affiliates</h2>
         {affiliates.length === 0 ? (
