@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { faqJsonLd, ToolArticle, ToolPage } from "@/components/ToolPage";
+import { INVOICE_TEMPLATES } from "@/content/invoice-templates";
 import { InvoiceGenerator } from "./InvoiceGenerator";
 
 export const metadata: Metadata = {
@@ -50,6 +51,17 @@ export default function Page() {
         <p>
           More detail in <Link href="/guides/what-to-put-on-an-invoice-uk">what to put on an invoice as a UK sole trader</Link>. If a client pays late, the{" "}
           <Link href="/tools/late-payment-interest-calculator">late payment interest calculator</Link> shows what you can add.
+        </p>
+        <h2>Invoice templates by trade</h2>
+        <p>
+          The same generator with example lines for your kind of work:{" "}
+          {INVOICE_TEMPLATES.map((t, i) => (
+            <span key={t.slug}>
+              {i ? ", " : ""}
+              <Link href={`/tools/invoice-generator/${t.slug}`}>{t.trade}</Link>
+            </span>
+          ))}
+          .
         </p>
         <h2>Questions</h2>
         {FAQS.map((f) => (

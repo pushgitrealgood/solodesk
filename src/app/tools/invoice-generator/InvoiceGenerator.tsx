@@ -1,26 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { track } from "@/components/Analytics";
+import { DRAFT_KEY, HANDOFF_KEY, nextNumbering, type DraftItem, type InvoiceDraft } from "@/lib/invoice-draft";
 import { date, money } from "@/lib/format";
 
-type Item = { description: string; qty: string; price: string };
-type Draft = {
-  fromName: string;
-  fromDetails: string;
-  toName: string;
-  toDetails: string;
-  number: string;
-  issued: string;
-  due: string;
-  items: Item[];
-  vat: boolean;
-  vatNumber: string;
-  payment: string;
-  notes: string;
-};
+type Item = DraftItem;
+type Draft = InvoiceDraft;
+/** A trade's example lines and notes, used when there's no invoice saved in this browser yet. */
+export type InvoicePreset = { items: Item[]; notes?: string };
 
-const KEY = "deskpop-invoice-generator";
+const KEY = DRAFT_KEY;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const n = (s: string) => Number(String(s).replace(/[£,\s]/g, "")) || 0;
 
@@ -43,16 +34,25 @@ function blank(): Draft {
 }
 
 /** A free invoice maker: fill in the form, see the invoice, print or save it as a PDF. Kept in this browser only (localStorage). */
-export function InvoiceGenerator() {
-  const [d, setD] = useState<Draft>(blank);
+export function InvoiceGenerator({ preset, trade }: { preset?: InvoicePreset; trade?: string }) {
+  const withPreset = (x: Draft): Draft => (preset ? { ...x, items: preset.items.map((it) => ({ ...it })), notes: x.notes || preset.notes || "" } : x);
+  const [d, setD] = useState<Draft>(() => withPreset(blank()));
+  const [printed, setPrinted] = useState(false);
   const loaded = useRef(false);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring the browser's saved draft after the first render
-      if (saved) setD({ ...blank(), ...JSON.parse(saved) });
+      if (saved) {
+        const s = { ...blank(), ...JSON.parse(saved) } as Draft;
+        // a trade page shows its example lines until this browser's invoice has lines of its own
+        const own = s.items.some((it) => it.description.trim() || String(it.price).trim());
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring the browser's saved draft after the first render
+        setD(own ? s : withPreset(s));
+      }
     } catch {}
     loaded.current = true;
+    // once, on load: the preset is fixed for the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (loaded.current) localStorage.setItem(KEY, JSON.stringify(d));
@@ -65,9 +65,17 @@ export function InvoiceGenerator() {
   const total = subtotal + vat;
 
   const print = () => {
-    track("invoice_generated", { items: d.items.length });
+    track("invoice_generated", { items: d.items.length, ...(trade ? { trade } : {}) });
     window.print();
+    setPrinted(true);
   };
+  // "Send it with DeskPop": remember they want it brought in, then sign up (or straight in if signed in)
+  const handOff = (where: string) => {
+    localStorage.setItem(HANDOFF_KEY, "1");
+    track("invoice_handoff", { where, ...(trade ? { trade } : {}) });
+  };
+  const numbering = nextNumbering(d.number);
+  const nextNo = numbering ? `${numbering.prefix}${String(numbering.next).padStart(d.number.trim().length - numbering.prefix.length, "0")}` : "";
   const reset = () => {
     if (confirm("Clear this invoice and start again?")) setD({ ...blank(), fromName: d.fromName, fromDetails: d.fromDetails, payment: d.payment, vatNumber: d.vatNumber, vat: d.vat });
   };
@@ -146,10 +154,28 @@ export function InvoiceGenerator() {
           <button type="button" className="btn" onClick={print}>
             Download PDF / print
           </button>
+          <Link href="/login?from=invoice" className="btn-quiet border border-edge" onClick={() => handOff("button")}>
+            Send it as a link instead
+          </Link>
           <button type="button" className="btn-quiet" onClick={reset}>
             Start a new invoice
           </button>
         </div>
+        {printed ? (
+          <div className="rounded-md border border-brand/30 bg-brand-soft p-4 text-sm">
+            <p className="font-semibold">Sent it? Let DeskPop keep an eye on it.</p>
+            <p className="mt-1 text-muted">
+              Bring this invoice into a free DeskPop account and you&apos;ll see at a glance if it&apos;s still unpaid after {date(d.due)}, paid invoices go straight into your tax figures, and {nextNo ? <>your next one is numbered {nextNo} for you</> : <>your invoices are numbered for you</>}.
+            </p>
+            <Link href="/login?from=invoice" className="btn mt-3 inline-flex" onClick={() => handOff("after_print")}>
+              Track this invoice free
+            </Link>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">
+            <b className="text-ink">Send it as a link:</b> your client opens it online with your payment details, and you can see what&apos;s been paid. Free to start, and this invoice comes with you. On Solo, DeskPop emails it and chases late payers for you.
+          </p>
+        )}
         <p className="text-xs text-muted">Saved in this browser only, so it&apos;s here next time. Nothing is sent to us. In the print window, choose &ldquo;Save as PDF&rdquo;.</p>
       </div>
 

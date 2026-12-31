@@ -9,6 +9,7 @@ import { arrange, OVERVIEW_SECTIONS } from "@/lib/sections";
 import type { Business } from "@/lib/types";
 import { Shell } from "@/components/Shell";
 import { TrackOnLoad } from "@/components/Analytics";
+import { ToolInvoiceImport } from "@/components/ToolInvoiceImport";
 import { requireUser } from "@/lib/supabase/server";
 
 // the app itself is private: never indexed
@@ -63,6 +64,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
       }
     >
       <TrackOnLoad event="sign_up" param="welcome" />
+      <ToolInvoiceImport />
       {children}
     </Shell>
   );

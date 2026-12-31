@@ -9,7 +9,7 @@ export const metadata = { title: "Sign in", robots: { index: false, follow: true
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   if (await getUserId()) redirect("/app");
-  const { error, via: rawVia } = await searchParams;
+  const { error, via: rawVia, from } = await searchParams;
   const google = await googleReady();
   const ref = await referrerByCode(String(rawVia ?? ""));
   const invitedBy = ref ? (ref.kind === "affiliate" ? ref.name : await inviterName(ref.owner_id)) : "";
@@ -18,6 +18,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="mb-6">
         <Logo />
       </div>
+      {from === "invoice" && (
+        <p className="mb-4 max-w-sm text-center text-sm text-muted">
+          Sign in or make a free account, and the invoice you just made comes with you – ready to send as a link.
+        </p>
+      )}
       <div className="card w-full max-w-sm p-6">
         <LoginForm linkError={error === "link"} googleError={error === "google"} google={google} via={ref?.code} invitedBy={invitedBy} />
       </div>

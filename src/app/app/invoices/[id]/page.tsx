@@ -15,7 +15,8 @@ import { requireUser } from "@/lib/supabase/server";
 import type { Business, Client, Invoice } from "@/lib/types";
 import { deleteInvoice, saveInvoice, sendToClientPage, setInvoiceStatus } from "../../actions";
 
-export default async function InvoicePage({ params }: PageProps<"/app/invoices/[id]">) {
+export default async function InvoicePage({ params, searchParams }: PageProps<"/app/invoices/[id]">) {
+  const imported = (await searchParams).imported === "1";
   const { id } = await params;
   const { supabase, userId } = await requireUser();
   const { data: invoice } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle<Invoice>();
@@ -55,6 +56,11 @@ export default async function InvoicePage({ params }: PageProps<"/app/invoices/[
           )}
         </div>
       </div>
+      {imported && (
+        <p className="no-print rounded-md border border-good/30 bg-good-soft p-3 text-sm">
+          Here&apos;s your invoice from the generator, saved as a draft. Check it, then send it as a private link{invoice.client_id ? "" : " (pick the client first)"}: your client can open it, and you&apos;ll see when it&apos;s paid.
+        </p>
+      )}
 
       <SendPanel
         kind="invoice"
